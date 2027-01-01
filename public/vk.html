@@ -6,7 +6,7 @@
   <header class="intro"><div><p class="eyebrow" id="profileLabel">Личный отчёт</p><h1>Мой дневник здоровья</h1><p class="sub" id="periodLabel">Сегодня</p></div><div class="actions"><button id="print" class="secondary">PDF</button></div></header>
   <section class="control-bar period-bar" aria-label="Навигация по отчётам">
     <div class="segmented period-tabs" role="group" aria-label="Период отчёта"><button id="daily" class="active">День</button><button id="weekly">Неделя</button><button id="monthly">Месяц</button><button id="customPeriod" title="Произвольный диапазон дат" aria-label="Произвольный период, по умолчанию последние 30 дней">30 дней</button><button id="yearly">Год</button><button id="allTime">Всё</button></div>
-    <div class="period-nav" id="periodNav"><button id="prev" class="icon-button nav-arrow" aria-label="Предыдущий период">‹</button><div class="range-readout"><strong id="rangeLabel" class="range-label">—</strong><small id="rangeDuration" hidden></small></div><button id="next" class="icon-button nav-arrow" aria-label="Следующий период">›</button></div>
+    <div class="period-nav" id="periodNav"><button id="prev" class="icon-button nav-arrow" aria-label="Предыдущий период">‹</button><div class="range-readout"><strong id="rangeLabel" class="range-label">—</strong><small id="rangeDuration" hidden></small><button id="compactDates" class="compact-dates" aria-controls="periodTools customTools" aria-expanded="false" hidden>Даты ▾</button></div><button id="next" class="icon-button nav-arrow" aria-label="Следующий период">›</button></div>
     <div class="period-tools" id="periodTools"><label class="date-jump"><span>К дате</span><input id="datePicker" type="date" aria-label="Перейти к дате"></label><button id="today" class="quiet today-button">Сегодня</button></div>
     <div class="custom-tools" id="customTools" hidden><label><span>С</span><input id="customFrom" type="date" aria-label="Начало периода" aria-describedby="customError"></label><label><span>По</span><input id="customTo" type="date" aria-label="Конец периода" aria-describedby="customError"></label><button id="last30Reset" class="quiet today-button" title="Вернуться к последним 30 дням">30 дней ↺</button><p id="customError" role="status" hidden></p></div>
   </section>
@@ -18,17 +18,27 @@
     <div id="dailyNotes" class="daily-notes" hidden></div><section id="dailyWorkouts" class="daily-workouts" hidden><h3>Тренировки дня</h3><div id="dailyWorkoutList" class="workout-list"></div></section>
   </section>
   <section id="metrics" class="metric-grid" aria-label="Итоги периода" hidden></section>
+  <section id="comparisonPanel" class="panel comparison-panel" hidden>
+    <div class="panel-head"><div><h2>Сравнение периодов</h2><p class="sub" id="comparisonRange"></p></div></div>
+    <div id="comparisonGrid" class="comparison-grid"></div><p id="comparisonNote" class="footnote"></p>
+  </section>
+  <section id="recoveryPanel" class="panel recovery-panel">
+    <div class="panel-head"><div><h2>Восстановление</h2><p id="recoveryRange" class="sub"></p></div></div>
+    <div id="recoveryGrid" class="recovery-grid"></div>
+    <div id="recoveryTrend" class="recovery-trend" hidden><div class="section-row"><h3>Динамика восстановления</h3><select id="recoverySelect" aria-label="Показатель восстановления"></select></div><div id="recoveryChart" class="chart mini-chart"></div><p id="recoveryNote" class="footnote"></p></div>
+    <p class="footnote" id="recoveryCoverage"></p>
+  </section>
   <section class="panel weight-panel" id="weightPanel" hidden>
-    <div class="panel-head"><div><h2>Фактический и расчётный вес</h2><p class="sub">Измерения и расчёт от начала дневника питания</p></div><div class="legend"><span><i class="dot actual"></i>Фактический</span><span><i class="dot calculated"></i>Расчётный ≈</span></div></div>
-    <div class="chart-toolbar"><div class="segmented chart-range" role="group" aria-label="Масштаб графика"><button data-days="0" class="active">Всё</button><button data-days="30">30 дней</button><button data-days="14">14 дней</button><button data-days="7">7 дней</button></div><div class="chart-nav"><button id="chartPrev" class="icon-button" aria-label="Предыдущий отрезок графика">‹</button><span id="chartRange">—</span><button id="chartNext" class="icon-button" aria-label="Следующий отрезок графика">›</button></div></div>
-    <div class="readout"><div><span>Выбранная дата</span><strong id="weightDate">—</strong></div><div><span>Фактический вес</span><strong id="selectedWeight" class="value-green">—</strong></div><div><span>Расчётный вес ≈</span><strong id="selectedCalc" class="value-blue">—</strong></div><div><span>Разница</span><strong id="selectedDelta">—</strong></div></div>
+    <div class="panel-head"><div><h2>Динамика веса</h2><p class="sub">Измерения и сглаженный тренд</p></div><div class="legend"><span><i class="dot actual"></i>Фактический</span><span><i class="dot trend-dot"></i>Среднее за 7 дней</span><span id="calcLegend"><i class="dot calculated"></i>Расчётный ≈</span></div></div><div class="weight-options"><label id="calcToggle"><input id="showCalculated" type="checkbox" checked> Расчётная линия</label><span>Масштаб графика</span></div>
+    <div class="chart-toolbar"><div class="segmented chart-range" role="group" aria-label="Масштаб графика"><button data-days="0" class="active">Период</button><button data-days="30">30 дней</button><button data-days="14">14 дней</button><button data-days="7">7 дней</button></div><div class="chart-nav"><button id="chartPrev" class="icon-button" aria-label="Предыдущий отрезок графика">‹</button><span id="chartRange">—</span><button id="chartNext" class="icon-button" aria-label="Следующий отрезок графика">›</button></div></div>
+    <div class="readout"><div><span>Выбранная дата</span><strong id="weightDate">—</strong></div><div><span>Фактический вес</span><strong id="selectedWeight" class="value-green">—</strong></div><div><span>Среднее за 7 дней</span><strong id="selectedTrend" class="value-trend">—</strong></div><div id="calcReadout"><span>Расчётный вес ≈</span><strong id="selectedCalc" class="value-blue">—</strong></div><div id="deltaReadout"><span>Разница с расчётом</span><strong id="selectedDelta">—</strong></div></div>
     <div id="weightChart" class="chart chart-weight" aria-label="График веса"><div class="empty-chart">Нет измерений за выбранный период</div></div>
     <label class="scrubber"><span class="muted">Дата на графике</span><input id="scrub" type="range" min="0" max="0" value="0" disabled></label><p class="footnote" id="weightNote">Расчётная линия — условная энергетическая иллюстрация, а не прогноз или измерение состава тела.</p>
   </section>
   <section class="journey-grid" aria-label="Регулярность и тренировки">
     <article class="journey-card" id="journey">
       <div class="journey-head">
-        <div><p class="eyebrow">Мои отметки</p><h2>Маршрут недели</h2><p class="journey-date" id="journeyDate">—</p></div>
+        <div><p class="eyebrow">Мои отметки</p><h2>Ритм недели</h2><p class="journey-date" id="journeyDate">—</p></div>
         <label class="goal-control"><span>Цель недели</span><select id="journeyGoal" aria-label="Цель отметок в неделю"><option value="3">3 дня</option><option value="5" selected>5 дней</option><option value="7">7 дней</option></select></label>
       </div>
       <div class="journey-main"><div><p class="journey-overline">Дни с данными</p><div class="journey-count"><strong id="journeyCount">—</strong><small id="journeyTarget">/ 5</small></div><p id="journeyMessage" class="journey-message">Отметки заполняются по мере поступления данных.</p></div>
@@ -43,13 +53,19 @@
       <div id="workoutFilters" class="workout-filters" role="group" aria-label="Виды тренировок"></div>
       <div class="bike-main"><strong id="bikeCount">—</strong><span id="workoutCountLabel">тренировок с записью</span></div>
       <div class="bike-stats"><div><span id="workoutDistanceLabel">Дней с тренировками</span><strong id="bikeKm">—</strong><small id="bikeKmNote"></small></div><div><span>Время тренировок</span><strong id="bikeTime">—</strong><small id="bikeTimeNote"></small></div></div>
-      <div id="recentWorkouts" class="workout-list workout-recent"></div>
+      <div id="workoutDistribution" class="workout-distribution"></div><div id="sportStats" class="sport-stats"></div><section id="sportTrend" class="sport-trend" hidden><h3 id="sportTrendTitle"></h3><div id="sportChart" class="chart mini-chart"></div><p id="sportTrendNote" class="sub"></p></section><div id="recentWorkouts" class="workout-list workout-recent"></div>
       <div class="bike-bottom"><span id="bikeNote" class="sub">Данные из тренировок.</span><button id="bikeLatest" class="bike-link" hidden>К последней тренировке →</button></div>
     </article>
   </section>
+  <section class="panel calendar-panel" id="activityCalendar">
+    <div class="panel-head"><div><h2>Календарь активности</h2><p class="sub">Выберите день, чтобы открыть отчёт</p></div></div>
+    <div class="calendar-nav"><button id="calendarPrev" class="icon-button" aria-label="Предыдущий месяц">‹</button><strong id="calendarMonth">—</strong><button id="calendarNext" class="icon-button" aria-label="Следующий месяц">›</button></div>
+    <div id="calendarWeekdays" class="calendar-grid calendar-weekdays"></div><div id="calendarDays" class="calendar-grid"></div>
+    <p id="calendarNote" class="footnote"></p>
+  </section>
   <div id="analysisView" hidden>
-  <div class="split"><section class="panel energy-panel"><div class="panel-head"><div><h2>Питание и расход</h2><p class="sub">Ккал по дням</p></div><div class="legend"><span><i class="dot intake"></i>Питание</span><span><i class="dot actual"></i>Расход</span></div></div><div id="energyChart" class="chart chart-energy"><div class="empty-chart">Нет данных за период</div></div><p class="footnote" id="energyNote"></p></section>
-  <section class="panel summary-panel"><div class="panel-head"><h2>Итог периода</h2></div><div id="summary" class="summary"></div><p class="footnote">Пропуски не считаются нулём. Предварительные значения не входят в итог баланса.</p></section></div>
+  <div class="split"><section class="panel energy-panel"><div class="panel-head"><div><h2 id="energyHeading">Питание и расход</h2><p class="sub" id="energyUnit">Ккал по дням</p></div><div id="energyLegend" class="legend"><span><i class="dot intake"></i>Питание</span><span><i class="dot actual"></i>Расход</span></div></div><div class="energy-controls"><div class="segmented energy-tabs" role="group" aria-label="Показатель питания"><button data-energy="intake" class="active">Питание и расход</button><button data-energy="balance">Баланс</button><button data-energy="protein">Белок</button></div><div class="segmented energy-scale" role="group" aria-label="Группировка графика"><button data-scale="day" class="active">По дням</button><button data-scale="week">По неделям</button></div></div><div id="energyChart" class="chart chart-energy"><div class="empty-chart">Нет данных за период</div></div><p id="energyReadout" class="energy-readout" hidden></p><p class="footnote" id="energyNote"></p></section>
+  <section class="panel summary-panel"><div class="panel-head"><h2>Итог периода</h2></div><div id="summary" class="summary"></div><p class="footnote">Баланс = расход − питание: + дефицит, − профицит. Пропуски не равны нулю. Предварительные значения исключены из баланса.</p></section></div>
   <section class="panel table-panel" id="tablePanel"><div class="panel-head"><div><h2>Данные по дням</h2><p class="sub">Нажмите на дату, чтобы посмотреть подробности</p></div><span class="caption">≈ оценка · — нет данных</span></div><div class="table-wrap"><table><thead><tr><th>Дата</th><th>Вес, кг</th><th>Питание, ккал</th><th>Расход, ккал</th><th>Белок, г</th><th>Баланс, ккал</th><th>Статус</th></tr></thead><tbody id="tableRows"></tbody></table></div><div class="table-footer"><span id="tableCount"></span><button id="moreRows" class="secondary" hidden>Показать ещё</button></div></section>
   <section class="panel methodology"><h2>Как рассчитывается отчёт</h2><p>Баланс = расход − питание. Историческая арифметическая траектория рассчитывается от первого измерения в периоде учёта питания, включая баланс его даты (условный коэффициент 7 700 ккал/кг). Более ранние измерения доступны в соответствующих календарных отчётах. Пропущенные и предварительные дни не заменяются нулями. В таблице отмечены оценки и неполные сведения. Это описание исторических данных, а не медицинская рекомендация.</p></section>
   </div>

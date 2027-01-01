@@ -1,24 +1,48 @@
-# Health
+# Health reports
 
-Cloudflare Workers + static assets (no runtime dependencies).
+One read-only dashboard based on the earlier ChatGPT Sites weekly weight report, redesigned for mobile and desktop. YK and VK have separate source adapters and access rules. Google Sheets is the authoritative data store; this repository contains **no personal health records, sheet IDs, account credentials, or historical snapshots**.
 
-- `/` — profile selection.
-- `/yk` — daily report dashboard, Russian UI, date navigation, energy balance and weekly summary, Garmin metrics, weight/macros, notes, history.
-- Supports importing JSON or the `report-data` JSON block from the earlier daily report HTML template, and exporting a JSON backup.
+## Routes
+
+- `/` — profile selection
+- `/yk` — YK report (Garmin, nutrition, weight, recovery)
+- `/vk` — VK report (Daily Activity, RENPHO/Weight, Sleep Nights, Workouts)
+- `/api/v1/{profile}/report` — protected, normalized report data, read-only
+
+The dashboard retains full-period/week modes, date navigation, actual/estimated weight chart, 7/14/30-day zoom and chart date selection, energy chart, totals, per-day details, print/PDF, and honest missing/estimated data labels. The old HTML local-data editor is intentionally replaced by read-only Google Sheets integration. If the API is not configured, a clearly labeled sample-data mode may be selected. No health data is stored in the browser.
 
 ## Deployment
 
-Connected Cloudflare Worker: `health`, production branch `main`.
+Cloudflare Worker: `health`, production branch `main`, custom domain `health.kramarenko.info`. There is no frontend build dependency. Set build command to blank or `npm test`; deploy command `npx wrangler deploy`. Tests run locally with `npm test`.
 
-Build command: leave blank (plain static HTML/CSS/JS).
-Deploy command: `npx wrangler deploy`.
-Root directory: repository root.
-The Wrangler configuration requests the custom domain `health.kramarenko.info`.
+### 1. Configure access first
 
-## Data and privacy
+Protect the entire Worker (production AND previews) using Cloudflare Zero Trust Access. Use strict allowlisted identities, not a public or bypass policy. Keep workers.dev and public preview URLs disabled. If the dashboard custom domain has a typo, use `health.kramarenko.info`.
 
-This repository contains no personal health records. Records are stored in the local browser, not uploaded to a server or synced between devices. Use the export/import buttons to back up or move records. The browser's storage can be cleared by the user or browser. Imported files are parsed locally. The site is marked noindex, which does not constitute authentication.
+Set the following runtime variables and secrets in Cloudflare Settings (never commit their values):
+- `ACCESS_TEAM_DOMAIN` — HTTPS Access team domain, e.g. `https://your-team.cloudflareaccess.com`
+- `ACCESS_AUD` — application audience tag
+- `YK_ALLOWED_EMAILS` and `VK_ALLOWED_EMAILS` — comma-separated, exact authorized email addresses for each profile
+- `YK_SHEET_ID`, `VK_SHEET_ID` — the actual source spreadsheet IDs, supplied privately
+- `YK_GOOGLE_SERVICE_ACCOUNT`, `VK_GOOGLE_SERVICE_ACCOUNT` — separate JSON Google service account credentials, as **secrets**, each with read-only access to the intended workbook only
+- Optional `YK_REPORT_START`, `VK_REPORT_START` — ISO dates to restrict the analytical history per profile
 
-Before adding shared server-side health records, put the repository and data API behind appropriate access controls (such as Cloudflare Access plus authenticated storage); do not commit private health data to a public repository.
+Use a Google Cloud project with Sheets API enabled. Create separate service accounts and grant each **Viewer** access to exactly the intended Google Sheet. No domain-wide delegation. When a workbook contains information outside the reporting scope, a separate private reporting-only workbook with the matching headers and restricted Viewer access is stronger isolation; the current adapter intentionally reads only specified ranges, but Google file-level Viewer permissions cover the workbook.
 
-Closed days contribute to the weekly balance; missing and preliminary days are excluded, not treated as zero. Imported original weekly totals are identified when local per-day history is incomplete.
+The API refuses access when configuration, a verified Access JWT, or the profile-specific allowlist is missing; it never uses a browser-supplied spreadsheet ID. It fetches Google data server-side using the Sheets read-only scope. Every API response is no-store. Static assets contain no personal values, credentials or spreadsheet IDs. Do not store data in logs, preview fixtures, or a public Git repo.
+
+### 2. Data contract
+
+The YK adapter maps current header names from Daily, Nutrition - Daily, Nutrition - Foods, Nutrition - Audit, Weight, Weight - Chat Archive, Sleep, HRV, Activities, Sauna, and Apple Daily. The VK adapter maps Daily Activity, Weight, RENPHO Daily, Sleep Nights and Workouts. A VK nutrition source can be added when one is identified; no protein, food, or energy balance is fabricated.
+
+Dates are interpreted as calendar dates in America/Vancouver. VK sleep nights are assigned to the next (wake) day. RENPHO's selected daily weight takes priority over other weight measurements. YK Weight uses the first listed measurement and the archive as fallback. Garmin total and nutrition-reported expenditure are not summed. Old Apple incomplete totals are clearly labeled and excluded from the balance. Historical values reconstructed from an explicitly recorded balance are flagged. Unknown day-closing status is "recorded", never assumed closed; current preliminary days do not count in period balance. Macros with incomplete itemization are marked approximate. The historical weight arithmetic is illustrative, from the first real measurement in the configured report history; we do not copy hard-coded old report adjustments or baseline from the previous site's private snapshot. Reconcile any historical overrides against the authoritative spreadsheet before migration.
+
+For an authorized profile, the API returns normalized rows with missing fields as null, a source map per value, explicit status, estimated fields and data quality notes. The front end calculates period summaries and historical visualizations. It cannot edit source rows. Corrections remain in the Google Sheet (including ChatGPT's existing write workflow).
+
+### 3. Verification
+
+Run unit tests locally; required integration checks in production after configuring credentials:
+- verify each profile loads exactly its own sources;
+- compare daily totals, baseline, and quality flags with the original report;
+- confirm unauthorized access to both profiles is rejected, including direct API URLs;
+- confirm updates to Sheets appear on the next refresh without redeploy.

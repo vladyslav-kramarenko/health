@@ -1,6 +1,6 @@
 # Health reports
 
-One read-only dashboard based on the earlier ChatGPT Sites weekly weight report, redesigned for mobile and desktop. YK and VK have separate source adapters and access rules. Google Sheets is the authoritative data store; this repository contains **no personal health records, sheet IDs, account credentials, or historical snapshots**.
+One read-only dashboard based on the earlier ChatGPT Sites weekly weight report, redesigned for mobile and desktop. YK and VK have separate source adapters and a shared Google Workspace domain access rule. Google Sheets is the authoritative data store; this repository contains **no personal health records, sheet IDs, account credentials, or historical snapshots**.
 
 ## Routes
 
@@ -17,19 +17,18 @@ Cloudflare Worker: `health`, production branch `main`, custom domain `health.kra
 
 ### 1. Configure access first
 
-Protect the entire Worker (production AND previews) using Cloudflare Zero Trust Access. Use strict allowlisted identities, not a public or bypass policy. Keep workers.dev and public preview URLs disabled. If the dashboard custom domain has a typo, use `health.kramarenko.info`.
+Protect the entire Worker (production AND previews) using Cloudflare Zero Trust Access. Allow authenticated Google Workspace identities from the exact organization domain `kramarenko.group`, not public or bypass policies. Select the Google Workspace identity provider. All authorized organization members can see both profiles. Keep workers.dev and public preview URLs disabled. If the dashboard custom domain has a typo, use `health.kramarenko.info`.
 
-Set the following runtime variables and secrets in Cloudflare Settings (never commit their values):
-- `ACCESS_TEAM_DOMAIN` — HTTPS Access team domain, e.g. `https://your-team.cloudflareaccess.com`
-- `ACCESS_AUD` — application audience tag
-- `YK_ALLOWED_EMAILS` and `VK_ALLOWED_EMAILS` — comma-separated, exact authorized email addresses for each profile; use the same list in both settings if the same users may view both reports
+The non-secret Access team domain, application audience tag and exact Workspace email domain are configured in `wrangler.jsonc`. These are public application identifiers, not authentication credentials. If the Cloudflare Access application is replaced, update its audience there.
+
+Set the following runtime secrets in Cloudflare Settings (never commit their values):
 - `YK_SHEET_ID`, `VK_SHEET_ID` — the actual source spreadsheet IDs, supplied privately
 - `GOOGLE_SERVICE_ACCOUNT` — one JSON Google service account credential, as a **secret**, with Viewer access to both specific reporting workbooks only
 - Optional `YK_REPORT_START`, `VK_REPORT_START` — ISO dates to restrict the analytical history per profile
 
-Use a Google Cloud project with Sheets API enabled. Create one service account (e.g. `health-reader`) and grant it **Viewer** access to exactly the two intended Google Sheets. No project-level IAM roles, Drive folder sharing, or domain-wide delegation are required. This reduces configuration and rotation to a single secret but a leaked credential could read both workbooks, so restrict its scope and rotate it promptly if exposed. The API retains separate profile-level allowlists. When a workbook contains information outside the reporting scope, a separate private reporting-only workbook with the matching headers and restricted Viewer access is stronger isolation; the current adapter intentionally reads only specified ranges, but Google file-level Viewer permissions cover the workbook.
+Use a Google Cloud project with Sheets API enabled. Create one service account (e.g. `health-reader`) and grant it **Viewer** access to exactly the two intended Google Sheets. No project-level IAM roles, Drive folder sharing, or domain-wide delegation are required. This reduces configuration and rotation to a single secret but a leaked credential could read both workbooks, so restrict its scope and rotate it promptly if exposed. Both profiles share the exact organization-domain rule; anonymous requests, other domains and subdomains are rejected. When a workbook contains information outside the reporting scope, a separate private reporting-only workbook with the matching headers and restricted Viewer access is stronger isolation; the current adapter intentionally reads only specified ranges, but Google file-level Viewer permissions cover the workbook.
 
-The API refuses access when configuration, a verified Access JWT, or the profile-specific allowlist is missing; it never uses a browser-supplied spreadsheet ID. It fetches Google data server-side using the Sheets read-only scope. Every API response is no-store. Static assets contain no personal values, credentials or spreadsheet IDs. Do not store data in logs, preview fixtures, or a public Git repo.
+The API refuses access when configuration, a verified Access JWT, or the exact email-domain configuration is missing; it never uses a browser-supplied spreadsheet ID. It fetches Google data server-side using the Sheets read-only scope. Every API response is no-store. Static assets contain no personal values, credentials or spreadsheet IDs. Do not store data in logs, preview fixtures, or a public Git repo.
 
 ### 2. Data contract
 

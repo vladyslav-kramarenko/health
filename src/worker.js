@@ -4,7 +4,8 @@ const b64=s=>btoa(String.fromCharCode(...new Uint8Array(s))).replace(/=/g,'').re
 const un64=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')+'='.repeat((4-s.length%4)%4)),c=>c.charCodeAt(0));
 const json64=o=>b64(enc.encode(JSON.stringify(o)));
 const out=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{'Content-Type':'application/json; charset=utf-8','Cache-Control':'private, no-store, max-age=0','X-Content-Type-Options':'nosniff','X-Robots-Tag':'noindex, nofollow','Referrer-Policy':'no-referrer'}});
-const allowed=(email,emails)=>String(emails??'').split(',').some(x=>x.trim().toLowerCase()===email);
+const domainValue=value=>{const domain=String(value??'').trim().toLowerCase();return /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/.test(domain)?domain:null};
+const allowed=(email,domain)=>{const parts=email.split('@');return parts.length===2&&Boolean(parts[0])&&parts[1]===domain};
 let keyCache=new Map(),tokens=new Map();
 export async function verifyAccess(request,env){
   if(!env.ACCESS_TEAM_DOMAIN||!env.ACCESS_AUD)return null;
@@ -56,11 +57,11 @@ export default {
     if(!path.startsWith('/api/'))return env.ASSETS.fetch(req);
     if(req.method!=='GET')return out({error:'method_not_allowed'},405);
     const route=path.match(/^\/api\/v1\/(yk|vk)\/report\/?$/);if(!route)return out({error:'not_found'},404);
-    const profile=route[1],p=profile.toUpperCase(),emails=env[p+'_ALLOWED_EMAILS'];
+    const profile=route[1],p=profile.toUpperCase(),domain=domainValue(env.ACCESS_ALLOWED_DOMAIN);
     // Configuration and authentication are mandatory before any Google credentials are used.
-    if(!env.ACCESS_TEAM_DOMAIN||!env.ACCESS_AUD||!emails||!env[p+'_SHEET_ID']||!env.GOOGLE_SERVICE_ACCOUNT)return out({error:'not_configured'},503);
+    if(!env.ACCESS_TEAM_DOMAIN||!env.ACCESS_AUD||!domain||!env[p+'_SHEET_ID']||!env.GOOGLE_SERVICE_ACCOUNT)return out({error:'not_configured'},503);
     const email=await verifyAccess(req,env);
-    if(!email||!allowed(email,emails))return out({error:'forbidden'},403);
+    if(!email||!allowed(email,domain))return out({error:'forbidden'},403);
     try{
       const rows=await readSheets(profile,env);
       return out({profile,source:'Google Sheets',timezone:'America/Vancouver',generatedAt:new Date().toISOString(),rows})

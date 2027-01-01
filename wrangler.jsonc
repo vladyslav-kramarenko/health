@@ -4,12 +4,24 @@
   "compatibility_date": "2026-12-31",
   "workers_dev": false,
   "preview_urls": false,
-  "routes": [{ "pattern": "health.kramarenko.info", "custom_domain": true }],
+  "routes": [
+    {
+      "pattern": "health.kramarenko.info",
+      "custom_domain": true
+    }
+  ],
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",
     "html_handling": "auto-trailing-slash",
     "not_found_handling": "404-page",
-    "run_worker_first": ["/api/*"]
+    "run_worker_first": [
+      "/api/*"
+    ]
+  },
+  "vars": {
+    "ACCESS_TEAM_DOMAIN": "https://orange-tree-80ab.cloudflareaccess.com",
+    "ACCESS_AUD": "9f2481c137b97549bdfc65fd358c333943aac3c8dab1b395b6da81428d52c504",
+    "ACCESS_ALLOWED_DOMAIN": "kramarenko.group"
   }
 }

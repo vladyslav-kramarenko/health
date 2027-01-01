@@ -31,29 +31,31 @@ test('API fails closed when configuration is absent; never calls Sheets',async()
 });
 test('API denies unverified request with all bindings populated',async()=>{
  const req=new Request('https://health.example/api/v1/vk/report');
- const response=await worker.fetch(req,{ACCESS_TEAM_DOMAIN:'https://example.cloudflareaccess.com',ACCESS_AUD:'aud',VK_ALLOWED_EMAILS:'test@example.com',VK_SHEET_ID:'example',GOOGLE_SERVICE_ACCOUNT:'{}'});
+ const response=await worker.fetch(req,{ACCESS_TEAM_DOMAIN:'https://example.cloudflareaccess.com',ACCESS_AUD:'aud',ACCESS_ALLOWED_DOMAIN:'example.com',VK_SHEET_ID:'example',GOOGLE_SERVICE_ACCOUNT:'{}'});
  assert.equal(response.status,403);assert.equal(await verifyAccess(req,{}),null);
 });
-test('Access verifies signature, issuer, expiration and audience; cross-profile is forbidden',async t=>{
+test('Access verifies signature, issuer, expiration and audience; other domains are forbidden',async t=>{
  const key=await crypto.subtle.generateKey({name:'RSASSA-PKCS1-v1_5',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},true,['sign','verify']);
  const jwk=await crypto.subtle.exportKey('jwk',key.publicKey);jwk.kid='unit-test';let fetches=0;
  t.mock.method(globalThis,'fetch',async url=>{fetches++;assert.match(String(url),/\/cdn-cgi\/access\/certs$/);return Response.json({keys:[jwk]})});
- const env={ACCESS_TEAM_DOMAIN:'https://test.cloudflareaccess.com',ACCESS_AUD:'aud',YK_ALLOWED_EMAILS:'yk@example.com',YK_SHEET_ID:'test',VK_ALLOWED_EMAILS:'vk@example.com',VK_SHEET_ID:'test',GOOGLE_SERVICE_ACCOUNT:'{}'};
+ const env={ACCESS_TEAM_DOMAIN:'https://test.cloudflareaccess.com',ACCESS_AUD:'aud',ACCESS_ALLOWED_DOMAIN:'example.com',YK_SHEET_ID:'test',VK_SHEET_ID:'test',GOOGLE_SERVICE_ACCOUNT:'{}'};
  const enc=v=>Buffer.from(JSON.stringify(v)).toString('base64url'),header=enc({alg:'RS256',kid:'unit-test'}),data={iss:env.ACCESS_TEAM_DOMAIN,aud:['aud'],email:'yk@example.com',exp:Date.now()/1000+60};
  const token=async (payload)=>{const base=header+'.'+enc(payload),signature=await crypto.subtle.sign('RSASSA-PKCS1-v1_5',key.privateKey,new TextEncoder().encode(base));return base+'.'+Buffer.from(signature).toString('base64url')};
  const req=(JWT,p='yk')=>new Request('https://health.example/api/v1/'+p+'/report',{headers:{'cf-access-jwt-assertion':JWT}});
  const good=await token(data);assert.equal(await verifyAccess(req(good),env),'yk@example.com');assert.equal(await verifyAccess(req(await token({...data,aud:['other']})),env),null);
  assert.equal(await verifyAccess(req(await token({...data,exp:Date.now()/1000-5})),env),null);
  assert.equal(await verifyAccess(req(good.split('.')[0]+'.'+enc({...data,email:'vk@example.com'})+'.'+good.split('.')[2]),env),null);
- const blocked=await worker.fetch(req(good,'vk'),env);assert.equal(blocked.status,403);assert.equal(fetches,1);
+ for(const email of ['outsider@elsewhere.com','out@badexample.com','out@example.com.evil.test','out@sub.example.com','fake@example.com@example.com']){for(const profile of ['yk','vk']){const blocked=await worker.fetch(req(await token({...data,email}),profile),env);assert.equal(blocked.status,403);}}
+ const missing=await worker.fetch(req(good),{...env,ACCESS_ALLOWED_DOMAIN:undefined});assert.equal(missing.status,503);
+ const wildcard=await worker.fetch(req(good),{...env,ACCESS_ALLOWED_DOMAIN:'*'});assert.equal(wildcard.status,503);assert.equal(fetches,1);
 });
 
-test('A shared read-only credential serves each separately authorized workbook',async t=>{
+test('A shared read-only credential serves both workbooks for a verified Workspace domain identity',async t=>{
  const accessKey=await crypto.subtle.generateKey({name:'RSASSA-PKCS1-v1_5',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},true,['sign','verify']);
  const jwk=await crypto.subtle.exportKey('jwk',accessKey.publicKey);jwk.kid='shared-test';
  const googleKey=await crypto.subtle.generateKey({name:'RSASSA-PKCS1-v1_5',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},true,['sign','verify']);
  const pem='-----BEGIN PRIVATE KEY-----\n'+Buffer.from(await crypto.subtle.exportKey('pkcs8',googleKey.privateKey)).toString('base64')+'\n-----END PRIVATE KEY-----';
- const env={ACCESS_TEAM_DOMAIN:'https://shared.cloudflareaccess.com',ACCESS_AUD:'shared-aud',YK_ALLOWED_EMAILS:'family@example.com',VK_ALLOWED_EMAILS:'family@example.com',YK_SHEET_ID:'yk-test-sheet',VK_SHEET_ID:'vk-test-sheet',GOOGLE_SERVICE_ACCOUNT:JSON.stringify({client_email:'health-reader@example.com',private_key:pem,private_key_id:'unit-test'})};
+ const env={ACCESS_TEAM_DOMAIN:'https://shared.cloudflareaccess.com',ACCESS_AUD:'shared-aud',ACCESS_ALLOWED_DOMAIN:'example.com',YK_SHEET_ID:'yk-test-sheet',VK_SHEET_ID:'vk-test-sheet',GOOGLE_SERVICE_ACCOUNT:JSON.stringify({client_email:'health-reader@example.com',private_key:pem,private_key_id:'unit-test'})};
  let tokenCalls=0;const workbookCalls=[];
  const entries=v=>Buffer.from(JSON.stringify(v)).toString('base64url');
  const base=entries({alg:'RS256',kid:'shared-test'})+'.'+entries({iss:env.ACCESS_TEAM_DOMAIN,aud:['shared-aud'],email:'family@example.com',exp:Date.now()/1000+60});

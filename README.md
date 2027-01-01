@@ -9,7 +9,9 @@ One read-only dashboard based on the earlier ChatGPT Sites weekly weight report,
 - `/vk` — VK report (Daily Activity, RENPHO/Weight, Sleep Nights, Workouts)
 - `/api/v1/{profile}/report` — protected, normalized report data, read-only
 
-The dashboard retains full-period/week modes, date navigation, actual/estimated weight chart, 7/14/30-day zoom and chart date selection, energy chart, totals, per-day details, print/PDF, and honest missing/estimated data labels. The old HTML local-data editor is intentionally replaced by read-only Google Sheets integration. If the API is not configured, a clearly labeled sample-data mode may be selected. No health data is stored in the browser.
+The dashboard opens to the current calendar day in Vancouver. Day / week (Monday–Sunday) / month / year / all-history tabs share one date navigator: arrows move by the selected calendar unit, date selection jumps directly, and the current-period button returns to today. History tables link to the standalone daily view. Period summaries, actual/estimated weight chart, 7/14/30-day zoom, energy chart, print/PDF, and honest missing/estimated labels remain available.
+
+The weekly checkpoint route, progress ring and achievements show days with observed data, not weight loss, calorie deficits, or exercise intensity. The optional weekly observation goal (3/5/7 days) never removes achievements for missed days. Cycling counts and known distance/time derive from explicitly classified Activities (YK) and Workouts (VK); missing ride metrics are not inferred, and repeat source IDs are deduplicated. Only the theme and weekly observation goal are saved in browser preferences, never health data. The old HTML local-data editor is intentionally replaced by read-only Google Sheets integration. If the API is not configured, a clearly labeled sample-data mode may be selected. No health data is persisted in the browser.
 
 ## Deployment
 

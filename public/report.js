@@ -1,7 +1,7 @@
 import {journeyStats,periodBounds,movePeriod,historySpan,lastDays,validCustomRange,moveCustomRange} from './journey.js';
 import {tr,locale,getLanguage,bindLanguage} from './i18n.js';
 import {workoutTypes,workoutsForRow,workoutMarkers,workoutEntries,workoutSummary,workoutTypeOptions} from './workouts.js';
-import {previousRange,recordedMetric,workoutCoverage,weightTrend,sportMetrics,monthCalendar,moveMonth,energyBuckets} from './analytics.js';
+import {previousRange,recordedMetric,workoutCoverage,recoveryMetrics,metricDelta,weightTrend,sportMetrics,monthCalendar,moveMonth,energyBuckets} from './analytics.js';
 import {weightTrajectory,recordedEnergyBalance,comparisonDates} from './weight.js';
 'use strict';
 (() => {
@@ -342,7 +342,7 @@ function renderComparison(ds,rs){
  {label:'Время тренировок',unit:'duration',digits:0,a:{value:a.duration.value,count:a.duration.known},b:{value:b.duration.value,count:b.duration.known},session:true});
  $('comparisonGrid').replaceChildren(...metrics.map(({label,unit,digits,a,b,session})=>{
   const card=node('article','comparison-metric'),head=node('span','comparison-label',tr(label));
-  const rawDelta=valid(a.value)&&valid(b.value)?a.value-b.value:null,delta=valid(rawDelta)?(Math.round(rawDelta*10**digits)/10**digits||0):null;
+  const delta=metricDelta(a.value,b.value,digits);
   const change=valid(delta)?(unit==='duration'?(delta>0?'+':delta<0?'−':'')+duration(Math.abs(delta)):signed(delta,digits)+(unit?' '+tr(unit):'')):'—';
   const value=node('strong','comparison-value',displayMetric(a.value,unit,digits)),prev=node('span','comparison-prev',tr('Ранее: ')+displayMetric(b.value,unit,digits));
   const diff=node('span','comparison-change',change);
@@ -365,21 +365,29 @@ function miniLine(container,points,label,format,accent='var(--profile-accent,var
  container.replaceChildren(g);
 }
 function renderRecovery(ds,rs){
- const ready=loaded||isDemo,days=ds.length,coverage=workoutCoverage(rs);
- show('recoveryRange',periodTitle());
+ const ready=loaded||isDemo,days=ds.length;
+ const previous=mode==='all'?null:previousRange(ds),prior=previous?dateList(...previous).map(row):[];
+ const current=recoveryMetrics(rs),reference=recoveryMetrics(prior);
+ show('recoveryRange',periodTitle());show('recoveryPrevious',previous?tr('Сравнение с: ')+rangeLabel(...previous,true):tr('Для всей истории предыдущий период недоступен.'));
  const fields=recoveryFields.filter(([key],i)=>i<3||rows.some(r=>valid(r[key])));
- const dateStart=ds[0],prior=dateStart?dateList(shift(dateStart,-30),shift(dateStart,-1)).map(row):[];
- const cards=fields.map(([key,label,unit,digits])=>{
-  const v=recordedMetric(rs,key),ref=recordedMetric(prior,key);
-  let desc=countNote(v.count,days);
-  if(key==='hrv'&&ref.count>0)desc+=' · '+tr('Предыдущие 30 дней: ')+displayMetric(ref.value,unit,digits)+' ('+ref.count+tr(' дн.')+')';
-  return metric(label,unit==='duration'?displayMetric(v.value,unit):n(v.value,digits),unit==='duration'?'':unit,ready?desc:tr('Ожидаем данные.'),key==='sleepMinutes')
- });
- const noWorkout=metric('Без записи тренировки',ready&&coverage.observed?String(coverage.withoutRecorded):'—','',coverage.observed?tr('Из дней с данными: ')+coverage.observed:tr('Нет данных'));cards.push(noWorkout);
- if(rows.some(r=>valid(r.saunaMinutes))){
-  const sauna=rs.filter(r=>valid(r.saunaMinutes)&&!r.estimated?.includes('saunaMinutes'));
-  cards.push(metric('Сауна',sauna.length?duration(sauna.reduce((a,r)=>a+r.saunaMinutes,0)):'—','',countNote(sauna.length,days)));
- }
+ const makeCard=(key,label,unit,digits,accent=false)=>{
+  const a=current[key],b=reference[key],daysNote=key==='withoutWorkout'?tr('Из дней с данными: ')+a.count:countNote(a.count,days);
+  const c=metric(label,unit==='duration'?displayMetric(a.value,unit):n(a.value,digits),unit==='duration'?'':unit,ready?daysNote:tr('Ожидаем данные.'),accent);
+  if(previous&&ready){
+    const section=node('div','recovery-compare'),diff=metricDelta(a.value,b.value,digits);
+    const previousText=node('span','recovery-previous-value',tr('Ранее: ')+displayMetric(b.value,unit,digits));
+    section.append(previousText,node('small','recovery-previous-coverage',countNote(b.count,prior.length)));
+    if(valid(diff)){
+      const label=unit==='duration'?(diff>0?'+':diff<0?'−':'')+duration(Math.abs(diff)):signed(diff,digits)+(unit?' '+tr(unit):'');
+      const chip=node('span','recovery-delta',label);chip.setAttribute('aria-label',tr('Изменение: ')+label);section.append(chip);
+    }
+    c.append(section);
+  }
+  return c;
+ };
+ const cards=fields.map(([key,label,unit,digits])=>makeCard(key,label,unit,digits,key==='sleepMinutes'));
+ cards.push(makeCard('withoutWorkout','Без записи тренировки','',0));
+ if(rows.some(r=>valid(r.saunaMinutes)))cards.push(makeCard('saunaMinutes','Сауна','duration',0));
  $('recoveryGrid').replaceChildren(...cards);
  const options=fields.filter(([key])=>rs.some(r=>valid(r[key])&&!r.estimated?.includes(key)));
  $('recoveryTrend').hidden=days<2||!options.length;

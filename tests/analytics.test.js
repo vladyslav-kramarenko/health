@@ -36,3 +36,19 @@ test('Energy series have independent denominators, exclude open balances and ave
 test('All new main sections have English and Ukrainian localisation',()=>{
  assert.equal(tr('Сравнение периодов','en'),'Period comparison');assert.equal(tr('Календарь активности','uk'),'Календар активності');assert.equal(tr('Ритм недели','en'),'Weekly rhythm');assert.equal(tr('Среднее за 7 дней','en'),'7-day average');
 });
+
+test('Recovery comparisons use recorded values and coverage for every metric, including sauna and days without logged workouts',async()=>{
+ const {recoveryMetrics,metricDelta}=await import('../public/analytics.js');
+ const now=recoveryMetrics([
+  {date:'2027-01-01',status:'recorded',sleepMinutes:400,hrv:45,restingHR:60,sleepScore:77,bodyBattery:10,stress:44,saunaMinutes:120,workouts:[{type:'cycling',duration:35}]},
+  {date:'2027-01-02',status:'recorded',sleepMinutes:440,hrv:55,bodyBattery:6,stress:46,saunaMinutes:120},
+  {date:'2027-01-03',status:'missing'}
+ ]);
+ const before=recoveryMetrics([{date:'2026-12-29',status:'recorded',sleepMinutes:380,hrv:48,restingHR:62,sleepScore:75,bodyBattery:9,stress:40,saunaMinutes:100}]);
+ assert.deepEqual(now.sleepMinutes,{value:420,count:2});assert.equal(metricDelta(now.sleepMinutes.value,before.sleepMinutes.value),40);
+ assert.equal(metricDelta(now.hrv.value,before.hrv.value,1),2);assert.equal(metricDelta(now.restingHR.value,before.restingHR.value),-2);
+ assert.equal(metricDelta(now.sleepScore.value,before.sleepScore.value),2);assert.equal(metricDelta(now.bodyBattery.value,before.bodyBattery.value),-1);assert.equal(metricDelta(now.stress.value,before.stress.value),5);
+ assert.deepEqual(now.saunaMinutes,{value:240,count:2});assert.equal(metricDelta(now.saunaMinutes.value,before.saunaMinutes.value),140);
+ assert.deepEqual(now.withoutWorkout,{value:1,count:2});assert.equal(metricDelta(now.withoutWorkout.value,before.withoutWorkout.value),0);
+ assert.equal(recoveryMetrics([]).saunaMinutes.value,null);assert.equal(metricDelta(5,null),null);assert.equal(metricDelta(75.51,76.49),0);
+});

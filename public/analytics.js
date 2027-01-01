@@ -18,6 +18,23 @@ export function workoutCoverage(rows){
  const w=workoutSummary(rows),observed=rows.filter(r=>r.status!=='missing').length;
  return {count:w.count,days:w.days,observed,withoutRecorded:Math.max(0,observed-w.days),duration:w.duration};
 }
+// Recovery cards compare like-for-like observations and keep distinct coverage
+// for metrics, logged sauna time, and days without a recorded workout.
+export function recoveryMetrics(rows){
+ const keys=['sleepMinutes','hrv','restingHR','sleepScore','bodyBattery','stress'];
+ const result=Object.fromEntries(keys.map(key=>[key,recordedMetric(rows,key)]));
+ const sauna=rows.filter(r=>r.status!=='missing'&&finite(r.saunaMinutes)&&!r.estimated?.includes('saunaMinutes'));
+ const w=workoutCoverage(rows);
+ result.saunaMinutes={value:sauna.length?sauna.reduce((sum,r)=>sum+r.saunaMinutes,0):null,count:sauna.length};
+ result.withoutWorkout={value:w.observed?w.withoutRecorded:null,count:w.observed};
+ return result;
+}
+export function metricDelta(current,previous,digits=0){
+ if(!finite(current)||!finite(previous))return null;
+ const scale=10**digits;
+ // Compare the displayed precision so identical shown values never claim a change.
+ return (Math.round(current*scale)-Math.round(previous*scale))/scale||0;
+}
 // Trailing 7 calendar days, not 7 measurements. No values on days without an
 // actual measurement, at least 2 distinct observed dates per window.
 export function weightTrend(rows,days=7){

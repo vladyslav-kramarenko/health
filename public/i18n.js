@@ -381,6 +381,8 @@ Sleep Nights · день пробуждения|Sleep Nights · wake date|Sleep 
 Без записи тренировки|No workout logged|Без запису тренування
 Записей:|Records:|Записів:
 ранее|previously|раніше
+Сравнение с:|Compared with:|Порівняння з:
+Для всей истории предыдущий период недоступен.|No previous period for all-history view.|Для всієї історії попередній період недоступний.
 `.trim().split('\n').map(line=>line.split('|'));
 const catalog=new Map(entries.map(([ru,en,uk])=>[ru,{en,uk}]));
 export const languages=['ru','en','uk'];

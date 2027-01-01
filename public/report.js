@@ -1,4 +1,5 @@
-import {journeyStats,cyclingSummary,periodBounds,movePeriod,historySpan} from './journey.js';
+import {journeyStats,cyclingSummary,periodBounds,movePeriod,historySpan,lastDays,validCustomRange,moveCustomRange} from './journey.js';
+import {tr,locale,getLanguage,bindLanguage} from './i18n.js';
 import {weightTrajectory,recordedEnergyBalance,comparisonDates} from './weight.js';
 'use strict';
 (() => {
@@ -7,38 +8,45 @@ const statuses={closed:'Закрыт',recorded:'Записано',historical:'И
 const valid=n=>typeof n==='number'&&Number.isFinite(n);
 const date=s=>new Date(s+'T00:00:00Z'),iso=d=>d.toISOString().slice(0,10),shift=(d,n)=>iso(new Date(date(d).getTime()+n*86400000));
 const diff=(a,b)=>Math.round((date(a)-date(b))/86400000),today=()=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Vancouver',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()),mon=d=>shift(d,-((date(d).getUTCDay()+6)%7));
-const fmt=(d,options={day:'numeric',month:'short'})=>d?date(d).toLocaleDateString('ru-RU',{...options,timeZone:'UTC'}):'—';
-const n=(v,k=0)=>valid(v)?v.toLocaleString('ru-RU',{maximumFractionDigits:k}):'—',signed=(v,k=0)=>valid(v)?(v>0?'+':'')+n(v,k):'—';
+const fmt=(d,options={day:'numeric',month:'short'})=>d?date(d).toLocaleDateString(locale(),{...options,timeZone:'UTC'}):'—';
+const n=(v,k=0)=>valid(v)?v.toLocaleString(locale(),{maximumFractionDigits:k}):'—',signed=(v,k=0)=>valid(v)?(v>0?'+':'')+n(v,k):'—';
 const node=(t,cls,txt)=>{let e=document.createElement(t);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;return e};
 const show=(id,t)=>{$(id).textContent=t};
 const pageSize=()=>matchMedia('(max-width: 600px)').matches?14:30;
 const empty=d=>({date:d,weight:null,food:null,burn:null,protein:null,balance:null,steps:null,sleepMinutes:null,estimated:[],source:{},notes:[],quality:[],status:'missing'});
-let rows=[], byDate=new Map(),mode='day',anchor=today(),chartDays=0,chartEnd=null,chartSelection=null,shown=pageSize(),isDemo=false,trajectory=weightTrajectory([]),calcPoints=trajectory.points,lastLoad=null,loaded=false;
+let rows=[], byDate=new Map(),mode='day',anchor=today(),customRange=lastDays(today()),chartDays=0,chartEnd=null,chartSelection=null,shown=pageSize(),isDemo=false,trajectory=weightTrajectory([]),calcPoints=trajectory.points,lastLoad=null,loaded=false;
 const row=d=>byDate.get(d)||empty(d);
 const balance=recordedEnergyBalance;
-const rangeLabel=(a,b,full=false)=>fmt(a,{day:'numeric',month:'short',...((full||a.slice(0,4)!==b.slice(0,4))?{year:'numeric'}:{})})+' — '+fmt(b,{day:'numeric',month:'short',year:'numeric'});
+const rangeLabel=(a,b,full=false)=>fmt(a,{day:'numeric',month:'short',...((full||a.slice(0,4)!==b.slice(0,4))?{year:'numeric'}:{})}).replace(/\s*[гр]\.$/,'')+' — '+fmt(b,{day:'numeric',month:'short',year:'numeric'}).replace(/\s*[гр]\.$/,'');
 const historyEnd=()=>rows.at(-1)?.date>today()?today():rows.at(-1)?.date;
-const historyDuration=()=>{const span=historySpan(rows[0]?.date,historyEnd());if(!span)return '';const plural=new Intl.PluralRules('ru');const word=(value,one,few,many)=>({one,few,many,other:many})[plural.select(value)];const calendar=n(span.days)+' '+word(span.days,'календарный день','календарных дня','календарных дней');return span.years>0?span.years+' '+word(span.years,'год','года','лет')+(span.months?' '+span.months+' мес.':'')+' · '+calendar:calendar};
+const historyDuration=(start=rows[0]?.date,end=historyEnd())=>{const span=historySpan(start,end);if(!span)return '';const plural=new Intl.PluralRules(locale());const word=(value,one,few,many)=>({one,few,many,other:many})[plural.select(value)];const calendar=n(span.days)+' '+word(span.days,tr('календарный день'),tr('календарных дня'),tr('календарных дней'));return span.years>0?span.years+' '+word(span.years,tr('год'),tr('года'),tr('лет'))+(span.months?' '+span.months+tr(' мес.'):'')+' · '+calendar:calendar};
 const dateList=(a,b)=>Array.from({length:Math.max(0,Math.min(10000,diff(b,a)+1))},(_,i)=>shift(a,i));
-const inPeriod=()=>{if(mode==='all')return rows.length?dateList(rows[0].date,rows.at(-1).date>today()?today():rows.at(-1).date):[];const [start,end]=periodBounds(mode,anchor);return dateList(start,end>today()?today():end)};
+const inPeriod=()=>{if(mode==='all')return rows.length?dateList(rows[0].date,rows.at(-1).date>today()?today():rows.at(-1).date):[];if(mode==='custom')return dateList(...customRange);const [start,end]=periodBounds(mode,anchor);return dateList(start,end>today()?today():end)};
 const chartDates=()=>comparisonDates(inPeriod(),trajectory,mode);
-const labels={day:'День',week:'Неделя',month:'Месяц',year:'Год',all:'Вся история'};
-const tabIds={day:'daily',week:'weekly',month:'monthly',year:'yearly',all:'allTime'};
-function periodTitle(){if(mode==='all')return rows.length?rangeLabel(rows[0].date,historyEnd(),true):'Вся история';if(mode==='day')return fmt(anchor,{day:'numeric',month:'long',year:'numeric'});if(mode==='week'){const [a,b]=periodBounds(mode,anchor);return rangeLabel(a,b)}if(mode==='month'){const str=fmt(anchor,{month:'long',year:'numeric'});return str[0].toUpperCase()+str.slice(1)}return anchor.slice(0,4)+' год'}
-const nextAllowed=()=>mode!=='all'&&periodBounds(mode,movePeriod(mode,anchor,1))[0]<=today();
-const prevAllowed=()=>mode!=='all'&&(!rows.length||periodBounds(mode,anchor)[0]>periodBounds(mode,rows[0].date)[0]);
+const labels={day:'День',week:'Неделя',month:'Месяц',custom:'Произвольный период',year:'Год',all:'Вся история'};
+const tabIds={day:'daily',week:'weekly',month:'monthly',custom:'customPeriod',year:'yearly',all:'allTime'};
+function periodTitle(){if(mode==='all')return rows.length?rangeLabel(rows[0].date,historyEnd(),true):tr('Вся история');if(mode==='custom')return rangeLabel(...customRange,true);if(mode==='day')return fmt(anchor,{day:'numeric',month:'long',year:'numeric'});if(mode==='week'){const [a,b]=periodBounds(mode,anchor);return rangeLabel(a,b)}if(mode==='month'){const str=fmt(anchor,{month:'long',year:'numeric'});return str[0].toUpperCase()+str.slice(1)}return anchor.slice(0,4)+(getLanguage()==='en'?'':tr(' год'))}
+const nextAllowed=()=>mode==='custom'?customRange[1]<today():mode!=='all'&&periodBounds(mode,movePeriod(mode,anchor,1))[0]<=today();
+const prevAllowed=()=>mode==='custom'?(!rows.length||customRange[0]>rows[0].date):mode!=='all'&&(!rows.length||periodBounds(mode,anchor)[0]>periodBounds(mode,rows[0].date)[0]);
 const average=(a,k)=>{const vs=a.map(x=>x[k]).filter(valid);return vs.length?vs.reduce((s,v)=>s+v,0)/vs.length:null};
 const total=(a,k)=>{const vs=a.map(x=>x[k]).filter(valid);return vs.length?vs.reduce((s,v)=>s+v,0):null};
-const duration=minutes=>{if(!valid(minutes))return '—';const m=Math.round(minutes);return m>=60?Math.floor(m/60)+' ч'+(m%60?' '+m%60+' мин':''):m+' мин'};
+const duration=minutes=>{if(!valid(minutes))return '—';const m=Math.round(minutes);return m>=60?Math.floor(m/60)+tr(' ч')+(m%60?' '+m%60+tr(' мин'):''):m+tr(' мин')};
 function prepare(data){
   rows=Array.isArray(data)?data.filter(r=>r&&typeof r.date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(r.date)).sort((a,b)=>a.date.localeCompare(b.date)):[];
   byDate=new Map(rows.map(r=>[r.date,r]));
   trajectory=weightTrajectory(rows);calcPoints=trajectory.points;
   chartEnd=null;chartSelection=null;shown=pageSize();render();
 }
-function sourceState(label,cls=''){const e=$('sourceState');e.className='source-state '+cls;e.replaceChildren(node('i'),document.createTextNode(label))}
-function notice(title,text,demo=false,retry=demo){$('notice').hidden=false;show('noticeTitle',title);show('noticeText',text);$('demo').hidden=!demo;$('retry').hidden=!retry;$('retry').textContent=isDemo?'Подключить данные':'Повторить попытку'}
-function hideNotice(){$('notice').hidden=true}
+let sourceDescriptor=['Загрузка',''],noticeDescriptor=null;
+function sourceState(label,cls=''){
+ sourceDescriptor=[label,cls];const e=$('sourceState');e.className='source-state '+cls;
+ e.replaceChildren(node('i'),node('span','source-label',tr(label)));e.setAttribute('aria-label',tr(label));e.title=tr(label);
+}
+function notice(title,text,demo=false,retry=demo){
+ noticeDescriptor=[title,text,demo,retry];$('notice').hidden=false;show('noticeTitle',tr(title));show('noticeText',tr(text)+(demo?tr(' Можно посмотреть интерфейс на вымышленных данных.'):''));
+ $('demo').hidden=!demo;$('retry').hidden=!retry;$('retry').textContent=tr(isDemo?'Подключить данные':'Повторить попытку');
+}
+function hideNotice(){$('notice').hidden=true;noticeDescriptor=null}
 async function load(){
   const wasDemo=isDemo;isDemo=false;$('retry').disabled=true;document.body.classList.add('syncing');sourceState('Загрузка');hideNotice();if(wasDemo){loaded=false;prepare([])}
   try{
@@ -50,7 +58,7 @@ async function load(){
   }catch(err){
     lastLoad=null;loaded=false;prepare([]);sourceState('Нет подключения','error');
     const msg=err.message==='not_configured'?'Доступ к таблице и Cloudflare Access ещё не настроены.':err.message==='forbidden'||err.message==='access'?'Нет разрешения на просмотр этого профиля. Войдите под разрешённым аккаунтом.':'Не удалось получить данные из Google Sheets. Повторите попытку.';
-    notice('Данные недоступны',msg+' Можно посмотреть интерфейс на вымышленных данных.',true)
+    notice('Данные недоступны',msg,true)
   }finally{$('retry').disabled=false;document.body.classList.remove('syncing');if(!loaded)render()}
 }
 function demo(){
@@ -67,51 +75,51 @@ function demo(){
   sourceState('Демо','demo');prepare(out)
 }
 function metric(label,value,unit,desc,accent=false){
-  const div=node('article','metric'+(accent?' accent':''));div.append(node('span','metric-label',label));
-  const v=node('div','metric-value',value);if(unit&&value!=='—')v.append(node('small','', ' '+unit));div.append(v,node('span','metric-note',desc));return div;
+  const div=node('article','metric'+(accent?' accent':''));div.append(node('span','metric-label',tr(label)));
+  const v=node('div','metric-value',value);if(unit&&value!=='—')v.append(node('small','', ' '+tr(unit)));div.append(v,node('span','metric-note',tr(desc)));return div;
 }
 const dayLabels=[['weight','Вес','кг',2],['balance','Баланс энергии','ккал'],['food','Питание','ккал'],['burn','Расход энергии','ккал'],['protein','Белок','г',1],['steps','Шаги',''],['sleepMinutes','Сон','duration'],['active','Активная энергия','ккал'],['activityMinutes','Активность','duration'],['partialBurn','Неполный расход','ккал'],['fat','Жиры','г',1],['carbs','Углеводы','г',1],['sleepScore','Оценка сна',''],['hrv','HRV','мс'],['restingHR','Пульс покоя','уд/мин'],['stress','Стресс',''],['bodyBattery','Body Battery',''],['saunaMinutes','Сауна','duration'],['cyclingCount','Велопоездки',''],['cyclingKm','Велосипед · дистанция','км',1],['cyclingMinutes','Велосипед · время','duration']];
 function getDayValue(r,k,unit,decimals){return valid(r[k])?(r.estimated?.includes(k)?'≈ ':'')+(unit==='duration'?duration(r[k]):n(r[k],decimals)):'—'}
 function renderDaily(){
  const r=row(anchor),has=r.status!=='missing';
- show('dayHeading',anchor===today()?'Сегодня':fmt(anchor,{weekday:'long',day:'numeric',month:'long'}));
- show('daySubtitle',has?(isDemo?'Демонстрационные данные · ':'Данные Google Sheets · ')+fmt(anchor,{day:'numeric',month:'long',year:'numeric'}):'Записей на выбранную дату пока нет');
- const status=$('dayStatus');status.className='quality-pill '+r.status;status.textContent=statuses[r.status]||'Записано';
+ show('dayHeading',anchor===today()?tr('Сегодня'):fmt(anchor,{weekday:'long',day:'numeric',month:'long'}));
+ show('daySubtitle',has?(isDemo?tr('Демонстрационные данные · '):tr('Данные Google Sheets · '))+fmt(anchor,{day:'numeric',month:'long',year:'numeric'}):tr('Записей на выбранную дату пока нет'));
+ const status=$('dayStatus');status.className='quality-pill '+r.status;status.textContent=tr(statuses[r.status]||'Записано');
  const primary=profile==='yk'?['weight','food','burn','protein','sleepMinutes','steps']:['weight','steps','sleepMinutes','activityMinutes','active','burn'];
  const chosen=primary.map(k=>dayLabels.find(l=>l[0]===k)).filter(Boolean);
- $('dailyHighlights').replaceChildren(...(has?chosen.map(([k,label,unit,decimals])=>metric(label,getDayValue(r,k,unit,decimals),unit==='duration'?'':unit,valid(r[k])?r.source?.[k]||'Записано':'Нет данных',k==='weight')):[]));
+ $('dailyHighlights').replaceChildren(...(has?chosen.map(([k,label,unit,decimals])=>metric(label,getDayValue(r,k,unit,decimals),unit==='duration'?'':unit,valid(r[k])?r.source?.[k]||tr('Записано'):tr('Нет данных'),k==='weight')):[]));
  if(!has){
-   const empty=node('div','day-empty');empty.append(node('strong','',loaded?'На эту дату нет записей':document.body.classList.contains('syncing')?'Загрузка дневника…':'Записи пока недоступны'),node('p','sub',loaded?'Перейди на другую дату стрелками или через календарь.':document.body.classList.contains('syncing')?'Получаем актуальные записи.':'Повтори попытку подключения.'));$('dailyFields').replaceChildren(empty);
+   const empty=node('div','day-empty');empty.append(node('strong','',loaded?tr('На эту дату нет записей'):document.body.classList.contains('syncing')?tr('Загрузка дневника…'):tr('Записи пока недоступны')),node('p','sub',loaded?tr('Перейди на другую дату стрелками или через календарь.'):document.body.classList.contains('syncing')?tr('Получаем актуальные записи.'):tr('Повтори попытку подключения.')));$('dailyFields').replaceChildren(empty);
  }else{
    const other=dayLabels.filter(([k])=>!primary.includes(k)&&valid(r[k]));
-   const details=other.map(([k,label,unit,decimals])=>{const e=node('div','daily-field');e.append(node('span','',label),node('strong','',getDayValue(r,k,unit,decimals)+(unit&&unit!=='duration'?' '+unit:'')));return e});
+   const details=other.map(([k,label,unit,decimals])=>{const e=node('div','daily-field');e.append(node('span','',tr(label)),node('strong','',getDayValue(r,k,unit,decimals)+(unit&&unit!=='duration'?' '+tr(unit):'')));return e});
    $('dailyFields').replaceChildren(...details)
  }
- const notes=[...(r.notes||[]),...(r.quality||[])];$('dailyNotes').hidden=!notes.length;$('dailyNotes').textContent=notes.join(' · ');
+ const notes=[...(r.notes||[]),...(r.quality||[]).map(v=>tr(v))];$('dailyNotes').hidden=!notes.length;$('dailyNotes').textContent=notes.join(' · ');
 }
 function openDayPage(d){mode='day';anchor=d>today()?today():d;resetCharts();render();window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})}
 function renderJourney(rs){
- const focus=mode==='all'?today():anchor,weekStart=mon(focus),target=Number($('journeyGoal').value)||5;
+ const focus=mode==='all'?today():mode==='custom'?customRange[1]:anchor,weekStart=mon(focus),target=Number($('journeyGoal').value)||5;
  const j=journeyStats(rows,weekStart,today(),target),ready=loaded||isDemo;
  show('journeyDate',rangeLabel(weekStart,shift(weekStart,6)));show('journeyCount',ready?String(j.recorded):'—');show('journeyTarget','/ '+j.target);
  show('journeyPercent',ready?Math.round(j.progress*100)+'%':'—');$('ringProgress').setAttribute('stroke-dashoffset',String(320.442*(1-j.progress)));
- $('journeyRing').setAttribute('aria-label',ready?j.recorded+' дней с данными из цели '+j.target:'Данные пока не загружены');
- show('journeyMessage',!ready?'Данные пока недоступны.':j.recorded>=j.target?'Цель отметок достигнута. Отлично!':j.recorded>0?'Каждая отметка — часть твоей истории.':'Начни с любой доступной записи. Пропуски в порядке вещей.');
+ $('journeyRing').setAttribute('aria-label',ready?j.recorded+tr(' дней с данными из цели ')+j.target:tr('Данные пока не загружены'));
+ show('journeyMessage',!ready?tr('Данные пока недоступны.'):j.recorded>=j.target?tr('Цель отметок достигнута. Отлично!'):j.recorded>0?tr('Каждая отметка — часть твоей истории.'):tr('Начни с любой доступной записи. Пропуски в порядке вещей.'));
  $('journey').classList.toggle('goal-complete',ready&&j.recorded>=j.target);
- const dayNames=['Пн','Вт','Ср','Чт','Пт','Сб','Вс'];
+ const dayNames=[tr('Пн'),tr('Вт'),tr('Ср'),tr('Чт'),tr('Пт'),tr('Сб'),tr('Вс')];
  $('routeDays').replaceChildren(...j.days.map((d,i)=>{
   const state=ready?d.state:'empty',b=node('button','route-day '+state);
-  b.type='button';b.disabled=state==='future'||!ready;b.setAttribute('aria-label',fmt(d.date,{weekday:'long',day:'numeric',month:'long'})+' · '+(state==='observed'?'день с наблюдениями':state==='partial'?'оценочная запись':state==='future'?'будущий день':'нет данных'));
-  b.setAttribute('aria-pressed',String(mode==='day'&&d.date===anchor));b.append(node('span','route-weekday',dayNames[i]),node('span','route-point',state==='observed'?'✓':state==='partial'?'≈':state==='future'?'·':String(Number(d.date.slice(-2)))),node('span','route-date',d.date===today()?'сегодня':String(Number(d.date.slice(-2)))));
+  b.type='button';b.disabled=state==='future'||!ready;b.setAttribute('aria-label',fmt(d.date,{weekday:'long',day:'numeric',month:'long'})+' · '+(state==='observed'?tr('день с наблюдениями'):state==='partial'?tr('оценочная запись'):state==='future'?tr('будущий день'):tr('нет данных')));
+  b.setAttribute('aria-pressed',String(mode==='day'&&d.date===anchor));b.append(node('span','route-weekday',dayNames[i]),node('span','route-point',state==='observed'?'✓':state==='partial'?'≈':state==='future'?'·':String(Number(d.date.slice(-2)))),node('span','route-date',d.date===today()?tr('сегодня'):String(Number(d.date.slice(-2)))));
   if(d.cycling){const ride=node('span','route-bike');ride.append(document.querySelector('.bike-icon svg').cloneNode(true));ride.setAttribute('aria-hidden','true');b.append(ride)}
   b.onclick=()=>openDayPage(d.date);return b
  }));
  const coverage=j.coverage.filter(c=>c.id!=='food'||profile==='yk'||c.days>0);
- $('coverage').replaceChildren(...coverage.map(c=>{const e=node('div','coverage-item'),p=node('progress');p.max=7;p.value=ready?c.days:0;p.setAttribute('aria-label',c.label+': '+c.days+' дней');e.append(node('span','',c.label),p,node('strong','',ready?String(c.days):'—'));return e}));
- const b=cyclingSummary(rs);show('bikePeriod',periodTitle());show('bikeCount',ready?String(b.count):'—');show('bikeKm',b.distance.value==null?'—':n(b.distance.value,1)+' км');show('bikeTime',b.duration.value==null?'—':duration(b.duration.value));
- show('bikeKmNote',b.count&&b.distance.known<b.count?'Дистанция: '+b.distance.known+' из '+b.count+' поездок':'');
- show('bikeTimeNote',b.count&&b.duration.known<b.count?'Время: '+b.duration.known+' из '+b.count+' поездок':'');
- show('bikeNote',!ready?'Ожидаем данные.':b.count?'По записям тренировок.':j.allCycling.count?'В этом периоде нет записанных велопоездок.':'В истории пока нет записанных велопоездок.');
+ $('coverage').replaceChildren(...coverage.map(c=>{const e=node('div','coverage-item'),p=node('progress');p.max=7;p.value=ready?c.days:0;p.setAttribute('aria-label',tr(c.label)+': '+c.days+tr(' дней'));e.append(node('span','',tr(c.label)),p,node('strong','',ready?String(c.days):'—'));return e}));
+ const b=cyclingSummary(rs);show('bikePeriod',periodTitle());show('bikeCount',ready?String(b.count):'—');show('bikeKm',b.distance.value==null?'—':n(b.distance.value,1)+tr(' км'));show('bikeTime',b.duration.value==null?'—':duration(b.duration.value));
+ show('bikeKmNote',b.count&&b.distance.known<b.count?tr('Дистанция: ')+b.distance.known+tr(' из ')+b.count+tr(' поездок'):'');
+ show('bikeTimeNote',b.count&&b.duration.known<b.count?tr('Время: ')+b.duration.known+tr(' из ')+b.count+tr(' поездок'):'');
+ show('bikeNote',!ready?tr('Ожидаем данные.'):b.count?tr('По записям тренировок.'):j.allCycling.count?tr('В этом периоде нет записанных велопоездок.'):tr('В истории пока нет записанных велопоездок.'));
  $('bikeLatest').hidden=!ready||!j.allCycling.latest;$('bikeLatest').onclick=()=>openDayPage(j.allCycling.latest);
  $('cycling').classList.toggle('has-ride',ready&&b.count>0);
 }
@@ -121,25 +129,25 @@ function renderMetrics(rs){
   const delta=weights.length>1?latest.weight-first.weight:null;
   const avgProtein=average(rs.filter(r=>!r.estimated?.includes('protein')),'protein');
   const hasNutrition=rs.some(r=>valid(r.food)||valid(r.protein));
-  const m=[metric('Последний вес',n(latest?.weight,2),'кг',latest?'На '+fmt(latest.date):'Нет измерений',true),
-    metric('Изменение веса',signed(delta,2),'кг',first&&latest&&first!==latest?fmt(first.date)+' — '+fmt(latest.date):'По измерениям периода'),
-    metric('Баланс периода',signed(sum),'ккал',balances.length?balances.length+' учтённых дней':'Недостаточно данных'),
-    hasNutrition?metric('Средний белок',n(avgProtein,1),'г','Без неполных записей'):metric('Средние шаги',n(average(seen,'steps')),'','По доступным дням')];
+  const m=[metric(tr('Последний вес'),n(latest?.weight,2),tr('кг'),latest?tr('На ')+fmt(latest.date):tr('Нет измерений'),true),
+    metric(tr('Изменение веса'),signed(delta,2),tr('кг'),first&&latest&&first!==latest?fmt(first.date)+' — '+fmt(latest.date):tr('По измерениям периода')),
+    metric(tr('Баланс периода'),signed(sum),tr('ккал'),balances.length?balances.length+tr(' учтённых дней'):tr('Недостаточно данных')),
+    hasNutrition?metric(tr('Средний белок'),n(avgProtein,1),tr('г'),tr('Без неполных записей')):metric(tr('Средние шаги'),n(average(seen,'steps')),'',tr('По доступным дням'))];
   $('metrics').replaceChildren(...m);
 }
 function renderSummary(rs){
   let sum=rs.map(balance).filter(valid),value=sum.length?sum.reduce((a,b)=>a+b,0):null;
   const fields=[
-    ['Питание',total(rs,'food'),'ккал',rs.filter(r=>valid(r.food)).length],
-    ['Расход',total(rs,'burn'),'ккал',rs.filter(r=>valid(r.burn)).length],
-    ['Накопленный баланс',value,'ккал',sum.length,true],
-    ['Средний баланс',sum.length?value/sum.length:null,'ккал/день',null,true],
-    ['Средний сон',average(rs,'sleepMinutes'),'duration',null],
-    ['Дней с данными',rs.filter(r=>r.status!=='missing').length,'из '+rs.length,null],
-    ['Предварительные / оценки',rs.filter(r=>['open','estimate','historical'].includes(r.status)).length,'дней',null]
+    [tr('Питание'),total(rs,'food'),tr('ккал'),rs.filter(r=>valid(r.food)).length],
+    [tr('Расход'),total(rs,'burn'),tr('ккал'),rs.filter(r=>valid(r.burn)).length],
+    [tr('Накопленный баланс'),value,tr('ккал'),sum.length,true],
+    [tr('Средний баланс'),sum.length?value/sum.length:null,tr('ккал/день'),null,true],
+    [tr('Средний сон'),average(rs,'sleepMinutes'),'duration',null],
+    [tr('Дней с данными'),rs.filter(r=>r.status!=='missing').length,tr('из ')+rs.length,null],
+    [tr('Предварительные / оценки'),rs.filter(r=>['open','estimate','historical'].includes(r.status)).length,tr('дней'),null]
   ];
   $('summary').replaceChildren(...fields.map(([label,v,unit,count,sign])=>{
-    const div=node('div','summary-row');if(count!=null)label+=' · '+count+' дн.';
+    const div=node('div','summary-row');if(count!=null)label+=' · '+count+tr(' дн.');
     div.append(node('span','',label),node('strong','',unit==='duration'?duration(v):valid(v)?(sign?signed(v):n(v))+' '+unit:'—'));return div
   }));
 }
@@ -149,7 +157,7 @@ function chartEmpty(container,message){container.replaceChildren(node('div','emp
 const color={ink:'var(--muted)',grid:'var(--chart-grid)',actual:'var(--green)',calc:'var(--blue)',paper:'var(--paper)'};
 const graph=(width,height,aria)=>svg('svg',{viewBox:'0 0 '+width+' '+height,role:'img','aria-label':aria});
 function renderWeight(ds){
-  if(!ds.length){chartEmpty($('weightChart'),'Нет измерений за выбранный период');show('chartRange','—');updateReadout(null);$('chartPrev').disabled=$('chartNext').disabled=$('scrub').disabled=true;return}
+  if(!ds.length){chartEmpty($('weightChart'),tr('Нет измерений за выбранный период'));show('chartRange','—');updateReadout(null);$('chartPrev').disabled=$('chartNext').disabled=$('scrub').disabled=true;return}
   const fullStart=ds[0],fullEnd=ds.at(-1);
   if(!chartEnd||chartEnd>fullEnd||chartEnd<fullStart)chartEnd=fullEnd;
   const d0=chartDays?shift(chartEnd,-chartDays+1):fullStart,start=d0<fullStart?fullStart:d0,end=chartDays?chartEnd:fullEnd;
@@ -161,11 +169,11 @@ function renderWeight(ds){
   const slider=$('scrub');slider.max=String(visible.length-1);slider.value=String(Math.max(0,visible.indexOf(chartSelection)));slider.disabled=visible.length<2;
   slider.oninput=()=>{chartSelection=visible[Number(slider.value)];renderWeight(ds)};
   updateReadout(chartSelection);
-  if(!values.length){chartEmpty($('weightChart'),'Нет измерений за выбранный отрезок');return}
+  if(!values.length){chartEmpty($('weightChart'),tr('Нет измерений за выбранный отрезок'));return}
   const W=Math.max(320,Math.round($('weightChart').clientWidth)),H=W<500?236:295,L=46,R=12,T=12,B=29;
   let lo=Math.min(...values),hi=Math.max(...values),pad=Math.max(.35,(hi-lo)*.12);lo-=pad;hi+=pad;
   const x=i=>L+(W-L-R)*(visible.length===1?.5:i/(visible.length-1)),y=v=>T+(H-T-B)*(hi-v)/(hi-lo);
-  const g=graph(W,H,'Фактический и расчётный вес');
+  const g=graph(W,H,tr('Фактический и расчётный вес'));
   for(let i=0;i<=4;i++){const v=lo+(hi-lo)*i/4,yy=y(v);g.append(svg('line',{x1:L,y1:yy,x2:W-R,y2:yy,stroke:color.grid,'stroke-dasharray':'3 4'}),svg('text',{x:L-7,y:yy+4,'text-anchor':'end',fill:color.ink,'font-size':11},n(v,1)))}
   const ticks=Math.min(W<500?4:7,visible.length),indices=new Set(Array.from({length:ticks},(_,i)=>Math.round(i*(visible.length-1)/Math.max(1,ticks-1))));
   for(const i of indices)g.append(svg('text',{x:x(i),y:H-7,fill:color.ink,'font-size':11,'text-anchor':i===0?'start':i===visible.length-1?'end':'middle'},fmt(visible[i])));
@@ -190,75 +198,88 @@ function renderWeight(ds){
 }
 function updateReadout(d){
   show('weightDate',d?fmt(d,{day:'numeric',month:'short',year:'numeric'}):'—');
-  const w=d?row(d).weight:null,c=d?calcPoints.get(d):null;show('selectedWeight',valid(w)?n(w,2)+' кг':'—');
-  show('selectedCalc',c?n(c.weight,2)+' кг':'—');show('selectedDelta',valid(w)&&c?signed(w-c.weight,2)+' кг':'—');
+  const w=d?row(d).weight:null,c=d?calcPoints.get(d):null;show('selectedWeight',valid(w)?n(w,2)+tr(' кг'):'—');
+  show('selectedCalc',c?n(c.weight,2)+tr(' кг'):'—');show('selectedDelta',valid(w)&&c?signed(w-c.weight,2)+tr(' кг'):'—');
   const base=trajectory.baseline;
-  const start=base?'Исходное измерение: '+fmt(base.date,{day:'numeric',month:'long',year:'numeric'})+' · '+n(base.weight,2)+' кг. ':'Расчёт недоступен: нет исходного измерения в периоде учёта питания. ';
-  show('weightNote',start+(c?'Учтено дней: '+c.count+(c.missing?' · Пропуски: '+c.missing:'')+(c.estimated?' · Оценки: '+c.estimated:'')+'. ':'')+'Расчётная линия — арифметическая иллюстрация, не прогноз и не цель.');
+  const start=base?tr('Исходное измерение: ')+fmt(base.date,{day:'numeric',month:'long',year:'numeric'})+' · '+n(base.weight,2)+tr(' кг. '):tr('Расчёт недоступен: нет исходного измерения в периоде учёта питания. ');
+  show('weightNote',start+(c?tr('Учтено дней: ')+c.count+(c.missing?tr(' · Пропуски: ')+c.missing:'')+(c.estimated?tr(' · Оценки: ')+c.estimated:'')+'. ':'')+tr('Расчётная линия — арифметическая иллюстрация, не прогноз и не цель.'));
 }
 function renderEnergy(rs){
-  const present=rs.filter(r=>valid(r.food)||valid(r.burn));if(!present.length){chartEmpty($('energyChart'),'Нет данных о питании или расходе');show('energyNote','');return}
+  const present=rs.filter(r=>valid(r.food)||valid(r.burn));if(!present.length){chartEmpty($('energyChart'),tr('Нет данных о питании или расходе'));show('energyNote','');return}
   // Bucket long time ranges by calendar week; use per-measure averages of available days instead of treating missing as zero.
   let points=rs.map(r=>({label:fmt(r.date),food:r.food,burn:r.burn,estimated:r.estimated?.some(k=>k==='food'||k==='burn')}));
   let bucket=false;if(points.length>35){bucket=true;let groups=new Map();for(const r of rs){let k=mon(r.date);if(!groups.has(k))groups.set(k,[]);groups.get(k).push(r)}points=[...groups].map(([d,group])=>({label:fmt(d),food:average(group,'food'),burn:average(group,'burn'),estimated:group.some(r=>r.estimated?.some(k=>k==='food'||k==='burn'))}))}
   if(points.length>90){const size=Math.ceil(points.length/90),chunk=[];for(let i=0;i<points.length;i+=size){const a=points.slice(i,i+size);chunk.push({label:a[0].label,food:average(a,'food'),burn:average(a,'burn'),estimated:a.some(r=>r.estimated)})}points=chunk}
-  const W=Math.max(320,Math.round($('energyChart').clientWidth)),H=230,L=45,R=8,T=10,B=28,g=graph(W,H,'Питание и расход энергии'),max=Math.max(100,...points.flatMap(p=>[p.food,p.burn].filter(valid))),ceil=Math.ceil(max/500)*500;
+  const W=Math.max(320,Math.round($('energyChart').clientWidth)),H=230,L=45,R=8,T=10,B=28,g=graph(W,H,tr('Питание и расход энергии')),max=Math.max(100,...points.flatMap(p=>[p.food,p.burn].filter(valid))),ceil=Math.ceil(max/500)*500;
   const y=v=>H-B-(H-T-B)*v/ceil,step=(W-L-R)/Math.max(1,points.length),bar=Math.min(12,step*.38);
   for(let i=0;i<=4;i++){const v=ceil*i/4;g.append(svg('line',{x1:L,y1:y(v),x2:W-R,y2:y(v),stroke:color.grid,'stroke-dasharray':'3 4'}),svg('text',{x:L-8,y:y(v)+4,'text-anchor':'end',fill:color.ink,'font-size':10},n(v)))}
   points.forEach((p,i)=>{const center=L+step*(i+.5);
-    for(const [key,fill,x0] of [['food',color.calc,center-bar],['burn',color.actual,center]]){if(valid(p[key])){const rect=svg('rect',{x:x0,y:y(p[key]),width:Math.max(1,bar-1),height:Math.max(0,H-B-y(p[key])),fill,rx:1,opacity:p.estimated ? .65 : 1});rect.append(svg('title',{},p.label+': '+n(p[key])+' ккал'));g.append(rect)}}
+    for(const [key,fill,x0] of [['food',color.calc,center-bar],['burn',color.actual,center]]){if(valid(p[key])){const rect=svg('rect',{x:x0,y:y(p[key]),width:Math.max(1,bar-1),height:Math.max(0,H-B-y(p[key])),fill,rx:1,opacity:p.estimated ? .65 : 1});rect.append(svg('title',{},p.label+': '+n(p[key])+tr(' ккал')));g.append(rect)}}
     const skip=Math.max(1,Math.ceil(points.length/(W<500?5:8)));if(i%skip===0)g.append(svg('text',{x:center,y:H-8,fill:color.ink,'font-size':10,'text-anchor':'middle'},p.label))
   });
-  $('energyChart').replaceChildren(g);show('energyNote',(bucket?'Средние по неделям / группам недель. ':'По дням. ')+'Питание: '+rs.filter(r=>valid(r.food)).length+' дн. · Расход: '+rs.filter(r=>valid(r.burn)).length+' дн. Уменьшенная непрозрачность обозначает оценочные данные.')
+  $('energyChart').replaceChildren(g);show('energyNote',(bucket?tr('Средние по неделям / группам недель. '):tr('По дням. '))+tr('Питание: ')+rs.filter(r=>valid(r.food)).length+tr(' дн. · Расход: ')+rs.filter(r=>valid(r.burn)).length+tr(' дн. Уменьшенная непрозрачность обозначает оценочные данные.'))
 }
 function qualityCell(r,k,decimals=0){
-  if(k==='burn'&&!valid(r.burn)&&valid(r.partialBurn)){const td=node('td','estimated','≈ '+n(r.partialBurn)+' (част.)');td.title='Неполный расход Apple, не входит в баланс';return td}
+  if(k==='burn'&&!valid(r.burn)&&valid(r.partialBurn)){const td=node('td','estimated','≈ '+n(r.partialBurn)+tr(' (част.)'));td.title=tr('Неполный расход Apple, не входит в баланс');return td}
   const v=r[k],td=node('td',r.estimated?.includes(k)?'estimated':'',valid(v)?(r.estimated?.includes(k)?'≈ ':'')+n(v,decimals):'—');
-  if(r.source?.[k])td.title=r.source[k];return td;
+  if(r.source?.[k])td.title=tr(r.source[k]);return td;
 }
 function renderTable(ds){
   const all=ds.slice().reverse(),list=all.slice(0,shown);
   const trs=list.map(d=>{
-    const r=row(d),tr=node('tr'),dateCell=node('td'),btn=node('button','date-link',fmt(d,{day:'numeric',month:'short',year:'numeric'}));
-    btn.type='button';dateCell.append(btn);tr.append(dateCell,qualityCell(r,'weight',2),qualityCell(r,'food'),qualityCell(r,'burn'),qualityCell(r,'protein',1));
-    tr.append(node('td',r.status==='open'||r.estimated?.some(k=>['food','burn'].includes(k))?'estimated':'',valid(r.balance)?(r.status==='open'||r.estimated?.some(k=>['food','burn'].includes(k))?'≈ ':'')+signed(r.balance):'—'));
-    const s=node('td');s.append(node('span','quality-pill '+r.status,statuses[r.status]||statuses.recorded));tr.append(s);
-    tr.onclick=()=>openDayPage(d);btn.onclick=event=>{event.stopPropagation();openDayPage(d)};return tr
+    const r=row(d),tableRow=node('tr'),dateCell=node('td'),btn=node('button','date-link',fmt(d,{day:'numeric',month:'short',year:'numeric'}));
+    btn.type='button';dateCell.append(btn);tableRow.append(dateCell,qualityCell(r,'weight',2),qualityCell(r,'food'),qualityCell(r,'burn'),qualityCell(r,'protein',1));
+    tableRow.append(node('td',r.status==='open'||r.estimated?.some(k=>['food','burn'].includes(k))?'estimated':'',valid(r.balance)?(r.status==='open'||r.estimated?.some(k=>['food','burn'].includes(k))?'≈ ':'')+signed(r.balance):'—'));
+    const headings=['Вес, кг','Питание, ккал','Расход, ккал','Белок, г','Баланс, ккал'];headings.forEach((h,i)=>tableRow.children[i+1].setAttribute('data-label',tr(h)));
+    const s=node('td');s.append(node('span','quality-pill '+r.status,tr(statuses[r.status]||statuses.recorded)));tableRow.append(s);
+    tableRow.onclick=()=>openDayPage(d);btn.onclick=event=>{event.stopPropagation();openDayPage(d)};return tableRow
   });
-  if(!trs.length){const tr=node('tr','empty-row'),td=node('td','caption','Нет записей за период.');td.colSpan=7;tr.append(td);trs.push(tr)}
-  $('tableRows').replaceChildren(...trs);show('tableCount',all.length?'Показано '+list.length+' из '+all.length+' дней':'Нет записей');$('moreRows').hidden=list.length===all.length
+  if(!trs.length){const tableRow=node('tr','empty-row'),td=node('td','caption',tr('Нет записей за период.'));td.colSpan=7;tableRow.append(td);trs.push(tableRow)}
+  $('tableRows').replaceChildren(...trs);show('tableCount',all.length?tr('Показано ')+list.length+tr(' из ')+all.length+tr(' дней'):tr('Нет записей'));$('moreRows').hidden=list.length===all.length
 }
 function openDay(d){
   const r=row(d);show('dialogDate',fmt(d,{day:'numeric',month:'long',year:'numeric'}));
-  const labels=[['weight','Вес, кг',2],['food','Питание, ккал'],['burn','Расход, ккал'],['partialBurn','Неполный расход, ккал'],['protein','Белок, г',1],['fat','Жиры, г',1],['carbs','Углеводы, г',1],['steps','Шаги'],['sleepMinutes','Сон'],['sleepScore','Оценка сна'],['hrv','HRV, мс'],['restingHR','Пульс покоя'],['stress','Стресс'],['bodyBattery','Body Battery'],['activityMinutes','Тренировки, мин'],['saunaMinutes','Сауна, мин'],['cyclingCount','Велопоездки'],['cyclingKm','Велосипед, км',1],['cyclingMinutes','Велосипед, мин']];
+  const labels=[['weight',tr('Вес, кг'),2],['food',tr('Питание, ккал')],['burn',tr('Расход, ккал')],['partialBurn',tr('Неполный расход, ккал')],['protein',tr('Белок, г'),1],['fat',tr('Жиры, г'),1],['carbs',tr('Углеводы, г'),1],['steps',tr('Шаги')],['sleepMinutes',tr('Сон')],['sleepScore',tr('Оценка сна')],['hrv',tr('HRV, мс')],['restingHR',tr('Пульс покоя')],['stress',tr('Стресс')],['bodyBattery','Body Battery'],['activityMinutes',tr('Тренировки, мин')],['saunaMinutes',tr('Сауна, мин')],['cyclingCount',tr('Велопоездки')],['cyclingKm',tr('Велосипед, км'),1],['cyclingMinutes',tr('Велосипед, мин')]];
   $('dayMetrics').replaceChildren(...labels.filter(([k])=>valid(r[k])).map(([k,label,decimals])=>{
-    const e=node('div');e.append(node('span','',label),node('strong','', (r.estimated?.includes(k)?'≈ ':'')+(k==='sleepMinutes'?duration(r[k]):n(r[k],decimals))),node('small','',r.source?.[k]||''));return e
+    const e=node('div');e.append(node('span','',label),node('strong','', (r.estimated?.includes(k)?'≈ ':'')+(k==='sleepMinutes'?duration(r[k]):n(r[k],decimals))),node('small','',tr(r.source?.[k]||'')));return e
   }));
-  if(!$('dayMetrics').children.length)$('dayMetrics').append(node('p','caption','Нет измерений.'));
-  const details=[statuses[r.status]||'Нет данных',...(r.notes||[]),...(r.quality||[])].filter(Boolean);
+  if(!$('dayMetrics').children.length)$('dayMetrics').append(node('p','caption',tr('Нет измерений.')));
+  const details=[tr(statuses[r.status]||'Нет данных'),...(r.notes||[]),...(r.quality||[]).map(v=>tr(v))].filter(Boolean);
   $('dayDetails').replaceChildren(node('p','notes',details.join('\n')));$('dayDialog').showModal()
 }
 function resetCharts(){chartEnd=null;chartSelection=null;shown=pageSize()}
 function render(){
   const ds=inPeriod(),rs=ds.map(row),isDay=mode==='day';
-  show('periodLabel',isDay?(anchor===today()?'Сегодня · Данные дня':'Дневной отчёт'):labels[mode]+' · Обзор данных');show('rangeLabel',periodTitle());
-  $('periodNav').classList.toggle('all-history',mode==='all');const span=mode==='all'?historyDuration():'';show('rangeDuration',span);$('rangeDuration').hidden=!span;
+  show('periodLabel',isDay?(anchor===today()?tr('Сегодня · Данные дня'):tr('Дневной отчёт')):(mode==='custom'&&customRange[1]===today()&&historySpan(...customRange).days===30?tr('Последние 30 дней'):tr(labels[mode]))+tr(' · Обзор данных'));show('rangeLabel',periodTitle());
+  $('periodNav').classList.toggle('all-history',mode==='all');const span=mode==='all'?historyDuration():mode==='custom'?historyDuration(...customRange):'';show('rangeDuration',span);$('rangeDuration').hidden=!span;
   for(const [key,id] of Object.entries(tabIds)){const el=$(id);el.classList.toggle('active',mode===key);el.setAttribute('aria-pressed',String(mode===key))}
-  $('prev').disabled=!prevAllowed();$('next').disabled=!nextAllowed();$('periodTools').hidden=mode==='all';$('datePicker').value=anchor;$('datePicker').max=today();
-  $('today').textContent={day:'Сегодня',week:'Эта неделя',month:'Этот месяц',year:'Этот год'}[mode]||'Сегодня';
+  $('prev').disabled=!prevAllowed();$('next').disabled=!nextAllowed();$('periodTools').hidden=mode==='all'||mode==='custom';$('customTools').hidden=mode!=='custom';$('customFrom').value=customRange[0];$('customTo').value=customRange[1];$('customFrom').max=$('customTo').max=today();$('customError').hidden=true;for(const id of ['customFrom','customTo'])$(id).removeAttribute('aria-invalid');show('customPeriod',historySpan(...customRange).days===30?tr('30 дней'):tr('Период'));$('datePicker').value=anchor;$('datePicker').max=today();
+  $('today').textContent={day:tr('Сегодня'),week:tr('Эта неделя'),month:tr('Этот месяц'),year:tr('Этот год')}[mode]||tr('Сегодня');
   $('dailyView').hidden=!isDay;$('analysisView').hidden=isDay;$('metrics').hidden=isDay;$('weightPanel').hidden=isDay;
   if(isDay)renderDaily();else{renderMetrics(rs);renderSummary(rs);renderWeight(chartDates());renderEnergy(rs);renderTable(ds)}
   renderJourney(rs);
-  show('footerSource',isDemo?'Вымышленные данные · Демо':lastLoad?'Google Sheets · Обновлено '+new Date(lastLoad).toLocaleString('ru-RU',{timeZone:'America/Vancouver'}):'Google Sheets · Только чтение')
+  show('footerSource',isDemo?tr('Вымышленные данные · Демо'):lastLoad?tr('Google Sheets · Обновлено ')+new Date(lastLoad).toLocaleString(locale(),{timeZone:'America/Vancouver'}):tr('Google Sheets · Только чтение'))
 }
 function switchMode(m){mode=m;chartDays=0;for(const el of document.querySelectorAll('[data-days]'))el.classList.toggle('active',el.dataset.days==='0');resetCharts();render()}
-function navigate(step){if(mode==='all'||(step>0&&!nextAllowed())||(step<0&&!prevAllowed()))return;const d=movePeriod(mode,anchor,step);anchor=d>today()?today():d;resetCharts();render()}
+function navigate(step){if(mode==='all'||(step>0&&!nextAllowed())||(step<0&&!prevAllowed()))return;if(mode==='custom'){customRange=moveCustomRange(customRange,step,today());resetCharts();render();return}const d=movePeriod(mode,anchor,step);anchor=d>today()?today():d;resetCharts();render()}
 function jumpTo(d){if(!/^\d{4}-\d{2}-\d{2}$/.test(d))return;anchor=d>today()?today():d;resetCharts();render()}
-$('nav'+(profile==='yk'?'Yk':'Vk')).setAttribute('aria-current','page');document.body.dataset.profile=profile;show('profileLabel',profile.toUpperCase()+' · Личный дневник');document.title=profile.toUpperCase()+' · Health — Дневник здоровья';
+$('nav'+(profile==='yk'?'Yk':'Vk')).setAttribute('aria-current','page');document.body.dataset.profile=profile;
+function profileText(){show('profileLabel',profile.toUpperCase()+tr(' · Личный дневник'));document.title=profile.toUpperCase()+tr(' · Health — Дневник здоровья')}profileText();
 for(const [key,id] of Object.entries(tabIds))$(id).onclick=()=>switchMode(key);
 $('prev').onclick=()=>navigate(-1);$('next').onclick=()=>navigate(1);$('today').onclick=()=>jumpTo(today());$('datePicker').onchange=e=>{if(e.target.value)jumpTo(e.target.value)};
+function applyCustomRange(){
+  const start=$('customFrom').value,end=$('customTo').value;
+  if(!validCustomRange(start,end,today())){
+    const text=start&&end&&start>end?tr('Дата начала должна быть не позже окончания.'):end>today()||start>today()?tr('Выбери даты не позднее сегодняшней.'):tr('Укажи корректный диапазон (до 10 000 дней).');
+    show('customError',text);$('customError').hidden=false;
+    for(const id of ['customFrom','customTo'])$(id).setAttribute('aria-invalid','true');return;
+  }
+  customRange=[start,end];resetCharts();render();
+}
+$('customFrom').onchange=$('customTo').onchange=applyCustomRange;
+$('last30Reset').onclick=()=>{customRange=lastDays(today());resetCharts();render()};
 try{const saved=localStorage.getItem('health-ui-theme');if(saved==='dark'||saved==='light')document.documentElement.dataset.theme=saved;const goal=localStorage.getItem('health-ui-weekly-goal-'+profile);if(['3','5','7'].includes(goal))$('journeyGoal').value=goal}catch{}
-function syncTheme(){const dark=(document.documentElement.dataset.theme|| (matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'))==='dark';$('themeToggle').textContent=dark?'☀︎':'☾';$('themeToggle').setAttribute('aria-label',dark?'Включить светлую тему':'Включить тёмную тему')}
+function syncTheme(){const dark=(document.documentElement.dataset.theme|| (matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'))==='dark';$('themeToggle').textContent=dark?'☀︎':'☾';$('themeToggle').setAttribute('aria-label',dark?tr('Включить светлую тему'):tr('Включить тёмную тему'));$('themeToggle').title=$('themeToggle').getAttribute('aria-label')}
 syncTheme();$('themeToggle').onclick=()=>{const dark=(document.documentElement.dataset.theme||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'))==='dark';document.documentElement.dataset.theme=dark?'light':'dark';try{localStorage.setItem('health-ui-theme',document.documentElement.dataset.theme)}catch{}syncTheme()};
 $('journeyGoal').onchange=()=>{try{localStorage.setItem('health-ui-weekly-goal-'+profile,$('journeyGoal').value)}catch{}renderJourney(inPeriod().map(row))};
 for(const b of document.querySelectorAll('[data-days]'))b.onclick=()=>{chartDays=Number(b.dataset.days);chartEnd=null;chartSelection=null;for(const peer of document.querySelectorAll('[data-days]'))peer.classList.toggle('active',peer===b);renderWeight(chartDates())};
@@ -269,5 +290,6 @@ let resize;window.addEventListener('resize',()=>{clearTimeout(resize);resize=set
 const topBar=document.querySelector('.top');
 const setHeaderHeight=()=>document.documentElement.style.setProperty('--health-header-height',Math.ceil(topBar.getBoundingClientRect().height)+'px');
 setHeaderHeight();if(typeof ResizeObserver!=='undefined')new ResizeObserver(setHeaderHeight).observe(topBar);else window.addEventListener('resize',setHeaderHeight);
+bindLanguage(()=>{profileText();sourceState(...sourceDescriptor);if(noticeDescriptor)notice(...noticeDescriptor);syncTheme();render()});profileText();sourceState(...sourceDescriptor);syncTheme();
 document.body.classList.add('syncing');render();load();
 })();

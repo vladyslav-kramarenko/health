@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {periodBounds,movePeriod,journeyStats,cyclingSummary,hasObservation,historySpan} from '../public/journey.js';
+import {periodBounds,movePeriod,journeyStats,cyclingSummary,hasObservation,historySpan,lastDays,validCustomRange,moveCustomRange} from '../public/journey.js';
 import {normalize} from '../src/adapters.js';
 test('Calendar ranges use Monday and actual month/year boundaries',()=>{
  assert.deepEqual(periodBounds('week','2027-01-01'),['2026-12-28','2027-01-03']);
@@ -56,4 +56,17 @@ test('All-history coverage includes both date endpoints and handles multiple yea
  assert.deepEqual(historySpan('2026-01-01','2026-12-31'),{days:365,years:1,months:0});
  assert.deepEqual(historySpan('2024-01-01','2026-02-28'),{days:790,years:2,months:2});
  assert.equal(historySpan(null,'2027-01-01'),null);
+});
+
+test('Rolling 30-day and custom ranges include both dates and preserve length when paging',()=>{
+ assert.deepEqual(lastDays('2027-01-01'),['2026-12-03','2027-01-01']);
+ assert.deepEqual(lastDays('2024-03-01'),['2024-02-01','2024-03-01']);
+ assert.deepEqual(moveCustomRange(['2026-12-03','2027-01-01'],-1,'2027-01-01'),['2026-11-03','2026-12-02']);
+ assert.deepEqual(moveCustomRange(['2026-12-10','2026-12-16'],1,'2027-01-01'),['2026-12-17','2026-12-23']);
+ assert.deepEqual(moveCustomRange(['2026-12-23','2026-12-29'],1,'2027-01-01'),['2026-12-26','2027-01-01']);
+ assert.equal(validCustomRange('2026-12-31','2026-12-31','2027-01-01'),true);
+ assert.equal(validCustomRange('2026-12-31','2026-12-30','2027-01-01'),false);
+ assert.equal(validCustomRange('2026-12-31','2027-01-02','2027-01-01'),false);
+ assert.equal(validCustomRange('2026-02-30','2026-03-01','2027-01-01'),false);
+ assert.equal(validCustomRange('1900-01-01','2027-01-01','2027-01-01'),false);
 });

@@ -81,3 +81,73 @@ html{scroll-padding-top:calc(var(--health-header-height,69px) + 150px)}
  .period-nav.all-history{grid-template-columns:1fr;padding:5px 4px}
 }
 @media print{.period-bar{position:static}}
+
+/* Rolling/custom date range: both endpoints are editable in the global navigator. */
+.custom-tools{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;gap:8px;align-items:end;padding:8px 3px 1px;border-top:1px solid var(--line)}
+.custom-tools label{display:flex;flex-direction:column;gap:3px;min-width:0;font-size:11px;color:var(--muted)}
+.custom-tools input{width:100%;min-width:0;max-width:100%;font-size:14px;border:1px solid var(--line);border-radius:8px;padding:7px;background:var(--bg);color:var(--ink);min-height:36px}
+.custom-tools input[aria-invalid="true"]{border-color:var(--warn)}
+.custom-tools .today-button{min-height:36px;padding:6px 10px}
+#customError{grid-column:1/-1;font-size:12px;color:var(--warn);margin:2px 0 0}
+.period-bar:has(.custom-tools:not([hidden])) .period-nav{grid-column:2/-1}
+@media(max-width:1050px){.period-bar:has(.custom-tools:not([hidden])) .period-nav{grid-column:1/-1}}
+@media(max-width:760px){
+ .period-tabs{gap:1px;padding:3px}
+ .period-tabs button{padding:7px 3px;font-size:11px;white-space:nowrap}
+ .period-bar:has(.custom-tools:not([hidden])) .range-label{font-size:13px}
+ .custom-tools{padding:6px 0 1px;gap:5px}
+ .custom-tools input{font-size:12px;padding:6px 4px;min-height:33px}
+ .custom-tools .today-button{font-size:11px;padding:6px;min-height:33px}
+}
+@media(max-width:359px){
+ .period-tabs button{font-size:10.5px;padding:7px 2px}
+ .custom-tools input{font-size:11px;padding:6px 2px}
+ .custom-tools .today-button{padding:6px 4px;font-size:10px}
+}
+
+/* YK — a restrained dusty-rose / wine accent over the shared sage dashboard.
+   Data, success and warning colors retain their original meanings. */
+body[data-profile="yk"]{
+ --yk-accent:#8f3b62;--yk-soft:#f6e7ee;--yk-line:#e4b7cc;--focus:#a54d75
+}
+@media(prefers-color-scheme:dark){
+ :root:not([data-theme="light"]) body[data-profile="yk"]{
+  --yk-accent:#efb0cc;--yk-soft:#392932;--yk-line:#694353;--focus:#efb0cc
+ }
+}
+[data-theme="dark"] body[data-profile="yk"]{
+ --yk-accent:#efb0cc;--yk-soft:#392932;--yk-line:#694353;--focus:#efb0cc
+}
+body[data-profile="yk"] .profile-nav a[aria-current],
+body[data-profile="yk"] .period-tabs button.active,
+body[data-profile="yk"] .chart-range button.active{
+ background:var(--yk-soft);color:var(--yk-accent)
+}
+body[data-profile="yk"] .intro .eyebrow,
+body[data-profile="yk"] .date-link{color:var(--yk-accent)}
+body[data-profile="yk"] .today-button{background:var(--yk-soft);color:var(--yk-accent)}
+body[data-profile="yk"] .nav-arrow:hover:not(:disabled){background:var(--yk-soft);border-color:var(--yk-line);color:var(--yk-accent)}
+body[data-profile="yk"] .metric.accent,
+body[data-profile="yk"] .daily-highlights .metric.accent{
+ background:var(--yk-soft);border:1px solid var(--yk-line)
+}
+body[data-profile="yk"] .metric.accent .metric-value{color:var(--yk-accent)}
+body[data-profile="yk"] .journey-card{
+ background:radial-gradient(ellipse at 93% 4%,#694253 0%,transparent 65%),linear-gradient(145deg,#392934,#192f28);
+ border-color:#6b495b
+}
+body[data-profile="yk"] .journey-card .eyebrow{color:#eac1d3}
+body[data-profile="yk"] .journey-count strong{color:#efb9d0}
+body[data-profile="yk"] .ring-progress{stroke:#efb9d0}
+body[data-profile="yk"] .goal-control select{border-color:#a67b8e;background:#482f3ccc}
+body[data-profile="yk"] .route-day[aria-pressed="true"]{background:#efb9d01c}
+body[data-profile="yk"] .route-day[aria-pressed="true"] .route-point{outline-color:#f2c6d9}
+
+.language-select{font:inherit;font-size:12px;font-weight:700;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;min-height:36px;max-width:62px;padding:5px 6px;flex:none;cursor:pointer}
+.language-select:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.home-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.source-label{min-width:0;text-overflow:ellipsis;overflow:hidden}
+@media(max-width:480px){.source-state{flex:none;max-width:10px;gap:0;overflow:visible}.source-label{display:none}.source-state i{flex:none}.language-select{max-width:51px;min-height:34px;font-size:11px;padding:3px 3px}}
+@media(max-width:359px){.language-select{min-height:29px;max-width:46px;font-size:10px}.top-inner{gap:5px}}
+@media(max-width:600px){tbody td:nth-child(n+2):nth-child(-n+6)::before{content:attr(data-label)}}
+@media(max-width:760px){html[lang="en"] .period-tabs button,html[lang="uk"] .period-tabs button{font-size:10px;padding-left:2px;padding-right:2px}}

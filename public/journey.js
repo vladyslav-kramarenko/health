@@ -78,3 +78,21 @@ export function historySpan(start,end){
   if(movePeriod('month',afterYears,months)>stop)months--;
   return {days,years,months};
 }
+
+// A rolling range includes its end day (today by default).
+export function lastDays(end,count=30){
+  if(!Number.isInteger(count)||count<1||count>10000)throw Error('Invalid range length');
+  return [day(end,1-count),end];
+}
+export function validCustomRange(start,end,today){
+  const isDate=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d+'T00:00:00Z'))&&isoDate(new Date(d+'T00:00:00Z'))===d;
+  if(!isDate(start)||!isDate(end)||end<start||end>today)return false;
+  return historySpan(start,end).days<=10000;
+}
+export function moveCustomRange(range,offset,today){
+  const [start,end]=range;
+  const length=historySpan(start,end).days;
+  // Preserve the chosen number of calendar days; cap the rightmost window at today.
+  const desiredEnd=day(end,offset*length);
+  return lastDays(desiredEnd>today?today:desiredEnd,length);
+}

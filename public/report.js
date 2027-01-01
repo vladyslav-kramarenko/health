@@ -1,5 +1,6 @@
-import {journeyStats,cyclingSummary,periodBounds,movePeriod,historySpan,lastDays,validCustomRange,moveCustomRange} from './journey.js';
+import {journeyStats,periodBounds,movePeriod,historySpan,lastDays,validCustomRange,moveCustomRange} from './journey.js';
 import {tr,locale,getLanguage,bindLanguage} from './i18n.js';
+import {workoutTypes,workoutsForRow,workoutEntries,workoutSummary,workoutTypeOptions} from './workouts.js';
 import {weightTrajectory,recordedEnergyBalance,comparisonDates} from './weight.js';
 'use strict';
 (() => {
@@ -14,7 +15,7 @@ const node=(t,cls,txt)=>{let e=document.createElement(t);if(cls)e.className=cls;
 const show=(id,t)=>{$(id).textContent=t};
 const pageSize=()=>matchMedia('(max-width: 600px)').matches?14:30;
 const empty=d=>({date:d,weight:null,food:null,burn:null,protein:null,balance:null,steps:null,sleepMinutes:null,estimated:[],source:{},notes:[],quality:[],status:'missing'});
-let rows=[], byDate=new Map(),mode='day',anchor=today(),customRange=lastDays(today()),chartDays=0,chartEnd=null,chartSelection=null,shown=pageSize(),isDemo=false,trajectory=weightTrajectory([]),calcPoints=trajectory.points,lastLoad=null,loaded=false;
+let rows=[], byDate=new Map(),mode='day',anchor=today(),customRange=lastDays(today()),chartDays=0,chartEnd=null,chartSelection=null,shown=pageSize(),isDemo=false,trajectory=weightTrajectory([]),calcPoints=trajectory.points,lastLoad=null,loaded=false,workoutFilter='all',selectedWorkout=null;
 const row=d=>byDate.get(d)||empty(d);
 const balance=recordedEnergyBalance;
 const rangeLabel=(a,b,full=false)=>fmt(a,{day:'numeric',month:'short',...((full||a.slice(0,4)!==b.slice(0,4))?{year:'numeric'}:{})}).replace(/\s*[гр]\.$/,'')+' — '+fmt(b,{day:'numeric',month:'short',year:'numeric'}).replace(/\s*[гр]\.$/,'');
@@ -67,7 +68,7 @@ function demo(){
     let d=shift(end,i-59),r=empty(d);r.status=i%13===0?'estimate':'recorded';
     if(i%3!==1)r.weight=82-0.025*i+Math.sin(i*.75)*.8;
     r.burn=2150+Math.round(150*Math.sin(i*.62));r.steps=6500+Math.round(2400*Math.sin(i*.4));r.sleepMinutes=440+Math.round(35*Math.cos(i*.5));
-    if(i%6===2){r.cyclingCount=1;r.cyclingMinutes=45+i%10;r.cyclingMinutesCount=1;r.cyclingKm=12+i%8;r.cyclingKmCount=1;r.activityMinutes=r.cyclingMinutes;}
+    if(i%6===2){const type=profile==='vk'?(Math.floor(i/6)%2===0?'running':'elliptical'):'cycling',duration=45+i%10,distance=type==='elliptical'?null:type==='running'?5+i%3:12+i%8;r.workoutCount=1;r.workouts=[{type,duration,distance,startMinutes:510,avgHR:120,maxHR:140,source:'Demo'}];r.activityMinutes=duration;}
     if(profile==='yk'){if(i%8!==0){r.food=2100+Math.round(200*Math.cos(i*.7));r.protein=100+Math.round(14*Math.sin(i));r.balance=r.burn-r.food;r.estimated=r.status==='estimate'?['food']:[];r.hrv=40+Math.round(8*Math.cos(i*.3))}}
     out.push(r)
   }
@@ -91,11 +92,12 @@ function renderDaily(){
  if(!has){
    const empty=node('div','day-empty');empty.append(node('strong','',loaded?tr('На эту дату нет записей'):document.body.classList.contains('syncing')?tr('Загрузка дневника…'):tr('Записи пока недоступны')),node('p','sub',loaded?tr('Перейди на другую дату стрелками или через календарь.'):document.body.classList.contains('syncing')?tr('Получаем актуальные записи.'):tr('Повтори попытку подключения.')));$('dailyFields').replaceChildren(empty);
  }else{
-   const other=dayLabels.filter(([k])=>!primary.includes(k)&&valid(r[k]));
+   const other=dayLabels.filter(([k])=>!primary.includes(k)&&valid(r[k])&&!(k.startsWith('cycling')&&workoutsForRow(r).length));
    const details=other.map(([k,label,unit,decimals])=>{const e=node('div','daily-field');e.append(node('span','',tr(label)),node('strong','',getDayValue(r,k,unit,decimals)+(unit&&unit!=='duration'?' '+tr(unit):'')));return e});
    $('dailyFields').replaceChildren(...details)
  }
  const notes=[...(r.notes||[]),...(r.quality||[]).map(v=>tr(v))];$('dailyNotes').hidden=!notes.length;$('dailyNotes').textContent=notes.join(' · ');
+ const workouts=workoutEntries([r]);$('dailyWorkouts').hidden=!workouts.length;$('dailyWorkoutList').replaceChildren(...workouts.map(w=>workoutEntry(w)));
 }
 function openDayPage(d){mode='day';anchor=d>today()?today():d;resetCharts();render();window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})}
 function renderJourney(rs){
@@ -111,18 +113,95 @@ function renderJourney(rs){
   const state=ready?d.state:'empty',b=node('button','route-day '+state);
   b.type='button';b.disabled=state==='future'||!ready;b.setAttribute('aria-label',fmt(d.date,{weekday:'long',day:'numeric',month:'long'})+' · '+(state==='observed'?tr('день с наблюдениями'):state==='partial'?tr('оценочная запись'):state==='future'?tr('будущий день'):tr('нет данных')));
   b.setAttribute('aria-pressed',String(mode==='day'&&d.date===anchor));b.append(node('span','route-weekday',dayNames[i]),node('span','route-point',state==='observed'?'✓':state==='partial'?'≈':state==='future'?'·':String(Number(d.date.slice(-2)))),node('span','route-date',d.date===today()?tr('сегодня'):String(Number(d.date.slice(-2)))));
-  if(d.cycling){const ride=node('span','route-bike');ride.append(document.querySelector('.bike-icon svg').cloneNode(true));ride.setAttribute('aria-hidden','true');b.append(ride)}
+  if(d.workouts.length){const badge=node('span','route-bike route-workout'),count=d.workouts.reduce((sum,w)=>sum+w.count,0);badge.append(workoutIcon(count===1?d.workouts[0].type:'all'));badge.setAttribute('aria-hidden','true');b.append(badge);b.setAttribute('aria-label',b.getAttribute('aria-label')+' · '+count+' '+tr('тренировок'));}
   b.onclick=()=>openDayPage(d.date);return b
  }));
  const coverage=j.coverage.filter(c=>c.id!=='food'||profile==='yk'||c.days>0);
  $('coverage').replaceChildren(...coverage.map(c=>{const e=node('div','coverage-item'),p=node('progress');p.max=7;p.value=ready?c.days:0;p.setAttribute('aria-label',tr(c.label)+': '+c.days+tr(' дней'));e.append(node('span','',tr(c.label)),p,node('strong','',ready?String(c.days):'—'));return e}));
- const b=cyclingSummary(rs);show('bikePeriod',periodTitle());show('bikeCount',ready?String(b.count):'—');show('bikeKm',b.distance.value==null?'—':n(b.distance.value,1)+tr(' км'));show('bikeTime',b.duration.value==null?'—':duration(b.duration.value));
- show('bikeKmNote',b.count&&b.distance.known<b.count?tr('Дистанция: ')+b.distance.known+tr(' из ')+b.count+tr(' поездок'):'');
- show('bikeTimeNote',b.count&&b.duration.known<b.count?tr('Время: ')+b.duration.known+tr(' из ')+b.count+tr(' поездок'):'');
- show('bikeNote',!ready?tr('Ожидаем данные.'):b.count?tr('По записям тренировок.'):j.allCycling.count?tr('В этом периоде нет записанных велопоездок.'):tr('В истории пока нет записанных велопоездок.'));
- $('bikeLatest').hidden=!ready||!j.allCycling.latest;$('bikeLatest').onclick=()=>openDayPage(j.allCycling.latest);
+ renderWorkoutCard(rs);
+}
+const workoutLabel=type=>tr(workoutTypes[type]||workoutTypes.other);
+function workoutIcon(type){
+ const g=svg('svg',{viewBox:'0 0 24 24',fill:'none',stroke:'currentColor','stroke-width':1.65,'stroke-linecap':'round','stroke-linejoin':'round','aria-hidden':'true'});
+ const paths={
+  cycling:['M5 17l5-9 5 9H5m10 0l4-11 1 11M8 8h4m5-2h4','M5 21a4 4 0 1 0 0-8 4 4 0 0 0 0 8m15 0a4 4 0 1 0 0-8 4 4 0 0 0 0 8'],
+  running:['M15 3a2 2 0 1 0 0 4 2 2 0 0 0 0-4M9 8l4 1 3 3 4 1M13 9l-3 6 5 3 2 3M10 15l-4 4H3'],
+  treadmill:['M14 3a2 2 0 1 0 0 4 2 2 0 0 0 0-4M9 9l4-1 3 4 4 1m-7-5-3 6 4 3m-4-3-5 4M3 20h17l1-3m-4-2 3-5h2'],
+  walking:['M13 3a2 2 0 1 0 0 4 2 2 0 0 0 0-4m-3 6 3-1 3 4 3 1m-6-5-2 7 4 6m-4-6-4 6'],
+  hiking:['M2 20 8 9l4 6 4-12 6 17H2m6-11 2 4'],
+  swimming:['M2 17c2-2 4-2 6 0s4 2 6 0 4-2 8 0M2 21c2-2 4-2 6 0s4 2 6 0 4-2 8 0M8 13l4-4 4 3m2-6a2 2 0 1 0 0 4 2 2 0 0 0 0-4'],
+  elliptical:['M3 19h17M7 19l3-9 6 9m-6-9-3-6m3 6 7-6m1 0v15M5 16h4m5 0h4'],
+  rowing:['M3 20h18M6 15h7l-2-5 6-2m-4 7 4 5m-7-10 3-4m6-3a2 2 0 1 0 0 4 2 2 0 0 0 0-4'],
+  strength:['M5 7v10m14-10v10M2 9v6m20-6v6M5 12h14'],
+  pilates:['M3 20h18m-15-3 6-9 5 9m-5-9V4m-3 5-5 4m11-4 5 4'],
+  yoga:['M12 3a2 2 0 1 0 0 4 2 2 0 0 0 0-4m0 6v6m-8-3 8 3 8-3m-8 3-4 5H2m10-5 4 5h6'],
+  breathwork:['M3 7h12c4 0 4-4 0-4M3 12h16c4 0 4 4 0 4h-3m-13 1h8c4 0 4 4 0 4'],
+  all:['M2 12h5l3-7 4 14 3-7h5']
+ };
+ for(const d of paths[type]||paths.all)g.append(svg('path',{d}));
+ return g;
+}
+function startClock(w){
+ return valid(w.startMinutes)?new Intl.DateTimeFormat(locale(),{hour:'2-digit',minute:'2-digit',timeZone:'UTC'}).format(new Date(Date.UTC(2000,0,1,0,w.startMinutes))):'';
+}
+function workoutDate(w){const time=startClock(w);return fmt(w.date,{day:'numeric',month:'short',year:'numeric'})+(time?' · '+time:'')}
+function workoutEntry(w){
+ const b=node('button','workout-entry');b.type='button';
+ const icon=node('span','workout-entry-icon');icon.append(workoutIcon(w.type));
+ const text=node('span','workout-entry-copy');
+ text.append(node('strong','',workoutLabel(w.type)),node('small','',workoutDate(w)));
+ const metrics=node('span','workout-entry-values');
+ metrics.append(node('strong','',valid(w.duration)?duration(w.duration):'—'));
+ if(valid(w.distance)&&w.distance>0)metrics.append(node('small','',n(w.distance,1)+tr(' км')));
+ b.append(icon,text,metrics,node('span','workout-chevron','›'));b.onclick=()=>openWorkout(w);return b;
+}
+function renderWorkoutCard(rs){
+ const b=workoutSummary(rs,workoutFilter),historical=workoutSummary(rows,workoutFilter),ready=loaded||isDemo;
+ const options=workoutTypeOptions(rs,rows,profile,workoutFilter);
+ $('workoutFilters').replaceChildren(...options.map(o=>{
+  const button=node('button','workout-filter');button.type='button';button.setAttribute('aria-pressed',String(o.id===workoutFilter));
+  const icon=workoutIcon(o.id);button.append(icon,node('span','',workoutLabel(o.id)),node('small','',ready?String(o.count):'—'));
+  button.onclick=()=>{workoutFilter=o.id;renderWorkoutCard(rs)};return button
+ }));
+ $('workoutHeroIcon').replaceChildren(workoutIcon(workoutFilter==='all'?(profile==='vk'?'running':'cycling'):workoutFilter));
+ show('bikePeriod',periodTitle());show('bikeCount',ready?String(b.count):'—');
+ show('workoutCountLabel',workoutFilter==='cycling'?tr('поездок с записью'):tr('тренировок с записью'));
+ const mixed=workoutFilter==='all'||['elliptical','strength','pilates','yoga','breathwork','other'].includes(workoutFilter)&&b.distance.known===0;
+ show('workoutDistanceLabel',mixed?tr('Дней с тренировками'):tr('Километры'));
+ show('bikeKm',!ready?'—':mixed?String(b.days):b.distance.value==null?'—':n(b.distance.value,1)+tr(' км'));
+ show('bikeTime',b.duration.value==null?'—':duration(b.duration.value));
+ show('bikeKmNote',!mixed&&b.count&&b.distance.known<b.count?tr('Дистанция: ')+b.distance.known+tr(' из ')+b.count:'');
+ show('bikeTimeNote',b.count&&b.duration.known<b.count?tr('Время: ')+b.duration.known+tr(' из ')+b.count:'');
+ $('recentWorkouts').replaceChildren(...(ready?b.entries.slice(0,3).map(workoutEntry):[]));
+ show('bikeNote',!ready?tr('Ожидаем данные.'):b.count?tr('По записям тренировок.'):historical.count?tr('В выбранном периоде нет тренировок этого вида.'):tr('В истории пока нет записей этого вида.'));
+ const latest=b.latest||historical.latest;$('bikeLatest').hidden=!ready||!latest;
+ show('bikeLatest',workoutFilter==='cycling'?(b.latest?tr('К последней поездке →'):tr('Последняя поездка в истории →')):(b.latest?tr('К последней тренировке →'):tr('Последняя тренировка в истории →')));
+ $('bikeLatest').onclick=()=>{if(latest)openWorkout(latest)};
  $('cycling').classList.toggle('has-ride',ready&&b.count>0);
 }
+function renderWorkoutDetail(w){
+ show('workoutDetailTitle',workoutLabel(w.type));show('workoutDetailDate',workoutDate(w));
+ $('workoutDetailName').hidden=!w.name&&!w.rawType;
+ show('workoutDetailName',w.name||w.rawType||'');
+ const fields=[
+  [tr('Длительность'),w.duration, '',true],
+  [tr('Дистанция'),w.distance,tr('км')],
+  [tr('Средний пульс'),w.avgHR,tr('уд/мин')],
+  [tr('Максимальный пульс'),w.maxHR,tr('уд/мин')],
+  [tr('Набор высоты'),w.elevation,tr('м')],
+  [tr('Расход за тренировку'),w.calories,tr('ккал')]
+ ];
+ const cards=fields.filter(([,v])=>valid(v)).map(([label,v,unit,isDuration])=>{
+  const e=node('div');e.append(node('span','',label),node('strong','',isDuration?duration(v):n(v,1)+(unit?' '+unit:'')));return e
+ });
+ if(w.indoor!=null){const e=node('div');e.append(node('span','',tr('В помещении')),node('strong','',w.indoor?tr('Да'):tr('Нет')));cards.push(e)}
+ $('workoutDetailMetrics').replaceChildren(...cards);
+ if(!cards.length)$('workoutDetailMetrics').append(node('p','caption',tr('Дополнительные показатели не записаны.')));
+ show('workoutDetailSource',w.individual?tr('Источник: ')+(w.source||'Google Sheets'):tr('Дневная сводка: исходные подробности отдельной тренировки недоступны.'));
+}
+function openWorkout(w){selectedWorkout=w;renderWorkoutDetail(w);if(!$('workoutDialog').open)$('workoutDialog').showModal()}
+$('closeWorkout').onclick=()=>$('workoutDialog').close();
+$('workoutOpenDay').onclick=()=>{if(selectedWorkout){$('workoutDialog').close();openDayPage(selectedWorkout.date)}};
 function renderMetrics(rs){
   const seen=rs.filter(r=>r.status!=='missing'),balances=rs.map(balance).filter(valid),sum=balances.length?balances.reduce((a,b)=>a+b,0):null;
   const weights=rs.filter(r=>valid(r.weight)),latest=weights.at(-1),first=weights[0];
@@ -290,6 +369,6 @@ let resize;window.addEventListener('resize',()=>{clearTimeout(resize);resize=set
 const topBar=document.querySelector('.top');
 const setHeaderHeight=()=>document.documentElement.style.setProperty('--health-header-height',Math.ceil(topBar.getBoundingClientRect().height)+'px');
 setHeaderHeight();if(typeof ResizeObserver!=='undefined')new ResizeObserver(setHeaderHeight).observe(topBar);else window.addEventListener('resize',setHeaderHeight);
-bindLanguage(()=>{profileText();sourceState(...sourceDescriptor);if(noticeDescriptor)notice(...noticeDescriptor);syncTheme();render()});profileText();sourceState(...sourceDescriptor);syncTheme();
+bindLanguage(()=>{profileText();sourceState(...sourceDescriptor);if(noticeDescriptor)notice(...noticeDescriptor);syncTheme();render();if($('workoutDialog').open&&selectedWorkout)renderWorkoutDetail(selectedWorkout)});profileText();sourceState(...sourceDescriptor);syncTheme();
 document.body.classList.add('syncing');render();load();
 })();

@@ -1,9 +1,10 @@
+import {workoutsForRow} from './workouts.js';
 // Pure, data-derived tracking features. Never score weight, energy balance, intensity or distance.
 const finite = v => typeof v === 'number' && Number.isFinite(v) && v >= 0;
 export const categories = [
   { id:'body', label:'Измерения', keys:['weight'] },
   { id:'sleep', label:'Восстановление', keys:['sleepMinutes','hrv','sleepScore','restingHR'] },
-  { id:'move', label:'Движение', keys:['steps','active','activityMinutes','cyclingCount'] },
+  { id:'move', label:'Движение', keys:['steps','active','activityMinutes','workoutCount','cyclingCount'] },
   { id:'food', label:'Питание', keys:['food','protein','fat','carbs'] }
 ];
 const day=(date,offset)=>new Date(Date.parse(date+'T00:00:00Z')+offset*86400000).toISOString().slice(0,10);
@@ -38,7 +39,7 @@ export function journeyStats(rows,weekStart,today,target=5){
   const history=[...unique.values()].sort((a,b)=>a.date.localeCompare(b.date));
   const days=Array.from({length:7},(_,i)=>{
     const date=day(weekStart,i),row=unique.get(date);
-    return {date,state:dayState(row,date,today),cycling:observed(row,'cyclingCount')&&row.cyclingCount>0};
+    const workouts=workoutsForRow(row);return {date,state:dayState(row,date,today),cycling:observed(row,'cyclingCount')&&row.cyclingCount>0,workouts:workouts.map(w=>({type:w.type,count:w.count}))};
   });
   const weekRows=days.map(d=>unique.get(d.date)).filter(Boolean);
   const recorded=days.filter(d=>d.state==='observed').length;

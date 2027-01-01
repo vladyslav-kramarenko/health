@@ -166,3 +166,40 @@ body[data-profile] .route-day[aria-pressed="true"] .route-point{outline-color:va
 @media(max-width:359px){.language-select{min-height:29px;max-width:46px;font-size:10px}.top-inner{gap:5px}}
 @media(max-width:600px){tbody td:nth-child(n+2):nth-child(-n+6)::before{content:attr(data-label)}}
 @media(max-width:760px){html[lang="en"] .period-tabs button,html[lang="uk"] .period-tabs button{font-size:10px;padding-left:2px;padding-right:2px}}
+
+/* The multisport journal shares the report's existing profile accent system. */
+.workout-card{--workout-entry-border:#b3d4ec36;--workout-entry-bg:#ffffff0a;--workout-entry-muted:#c1d5e4;--workout-entry-icon:#c5e2f9}
+.workout-filters{display:flex;flex-wrap:wrap;gap:6px;margin:16px 0 0}
+.workout-filter{display:inline-flex;align-items:center;gap:5px;background:#ffffff0c;color:#dbeaf7;border:1px solid #b3d4ec3e;border-radius:10px;max-width:100%;min-height:36px;padding:6px 9px;font-size:12px;line-height:1.2;text-align:left}
+.workout-filter svg{width:16px;height:16px;flex:none}
+.workout-filter small{font-size:11px;opacity:.82;font-weight:700;margin-left:1px}
+.workout-filter[aria-pressed="true"]{background:var(--profile-ring,#d6eafe);border-color:transparent;color:#202c39;font-weight:700}
+.workout-filter:hover:not([aria-pressed="true"]){background:#ffffff20}
+.workout-card .bike-main{margin:18px 0 14px}
+.workout-card .bike-main strong{font-size:50px}
+.workout-card .bike-icon svg{width:36px;height:36px}
+.workout-card .bike-stats{margin-bottom:12px}
+.workout-list{display:grid;gap:7px;min-width:0}
+.workout-recent:not(:empty){margin-bottom:12px}
+.workout-entry{display:flex;align-items:center;text-align:left;gap:9px;padding:9px;width:100%;min-width:0;border:1px solid var(--workout-entry-border,var(--line));background:var(--workout-entry-bg,var(--bg));border-radius:11px;min-height:60px;color:inherit}
+.workout-entry:hover{border-color:var(--profile-ring,var(--profile-accent,var(--focus)))}
+.workout-entry-icon{width:35px;height:35px;flex:none;display:grid;place-items:center;border-radius:9px;background:#b3d4ec17;color:var(--workout-entry-icon,var(--profile-accent,var(--green)))}
+.workout-entry-icon svg{width:22px;height:22px}
+.workout-entry-copy{display:flex;flex:1;min-width:0;flex-direction:column;gap:2px}
+.workout-entry-copy strong{font-size:13px;overflow-wrap:anywhere}
+.workout-entry small{font-size:11px;color:var(--workout-entry-muted,var(--muted));line-height:1.35;overflow-wrap:anywhere}
+.workout-entry-values{display:flex;flex-direction:column;align-items:flex-end;gap:2px;text-align:right;min-width:40px;max-width:36%}
+.workout-entry-values strong{font-size:12px;line-height:1.2;overflow-wrap:anywhere}
+.workout-chevron{color:var(--workout-entry-muted,var(--muted));font-size:22px;flex:none}
+.daily-workouts{margin-top:18px;border-top:1px solid var(--line);padding-top:14px}
+.daily-workouts h3{margin:0 0 9px;font-size:15px}
+.route-workout{background:#253b51;color:#e3f0ff;border-color:#a1c7e8}
+.route-dot.workout{background:#a1c7e8;margin-left:5px}
+.workout-dialog{width:100%;max-width:min(520px,calc(100vw - 24px));padding:22px;max-height:90dvh}
+.workout-dialog .eyebrow{color:var(--profile-accent,var(--green))}
+.workout-dialog .day-metrics{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:14px}
+.workout-dialog .day-metrics strong{overflow-wrap:anywhere}
+.workout-dialog #workoutDetailName{font-weight:600;color:var(--ink);overflow-wrap:anywhere}
+.workout-dialog #workoutDetailSource{margin:13px 0;overflow-wrap:anywhere}
+.workout-open-day{width:100%;min-height:44px}
+@media(max-width:359px){.workout-filter{font-size:11px;padding:5px 7px;min-height:34px}.workout-entry{gap:6px;padding:7px}.workout-entry-icon{width:29px;height:29px}.workout-entry-icon svg{width:18px;height:18px}.workout-dialog{padding:16px}}

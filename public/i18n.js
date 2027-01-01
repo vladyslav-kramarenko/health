@@ -276,6 +276,49 @@ Sleep Nights · день пробуждения|Sleep Nights · wake date|Sleep 
 Записанный баланс отличается от расхода минус питание.|Recorded balance differs from expenditure minus intake.|Записаний баланс відрізняється від витрат мінус харчування.
 Страница не найдена|Page not found|Сторінку не знайдено
 Вернуться на главную|Return home|Повернутися на головну
+Все тренировки|All workouts|Усі тренування
+Бег|Running|Біг
+Беговая дорожка|Treadmill|Бігова доріжка
+Эллипс|Elliptical|Еліптичний тренажер
+Велосипед|Cycling|Велосипед
+Ходьба|Walking|Ходьба
+Походы|Hiking|Походи
+Плавание|Swimming|Плавання
+Силовые|Strength|Силові
+Гребля|Rowing|Веслування
+Пилатес|Pilates|Пілатес
+Йога|Yoga|Йога
+Дыхательные практики|Breathwork|Дихальні практики
+Другие активности|Other activities|Інші активності
+Тренировки дня|Workouts of the day|Тренування дня
+Регулярность и тренировки|Consistency and workouts|Регулярність і тренування
+Тренировка|Workout|Тренування
+Дневник тренировок|Workout journal|Щоденник тренувань
+Виды тренировок|Workout types|Види тренувань
+тренировок с записью|recorded workouts|записаних тренувань
+Дней с тренировками|Days with workouts|Днів із тренуваннями
+Время тренировок|Workout time|Час тренувань
+К последней тренировке →|Latest workout →|До останнього тренування →
+Данные тренировки|Workout details|Дані тренування
+Открыть отчёт дня|Open daily report|Відкрити звіт дня
+тренировок|workouts|тренувань
+В выбранном периоде нет тренировок этого вида.|No workouts of this type in the selected period.|У вибраному періоді немає тренувань цього виду.
+В истории пока нет записей этого вида.|No workouts of this type recorded yet.|В історії поки немає записів цього виду.
+Последняя поездка в истории →|Latest ride in history →|Остання поїздка в історії →
+Последняя тренировка в истории →|Latest workout in history →|Останнє тренування в історії →
+Длительность|Duration|Тривалість
+Дистанция|Distance|Відстань
+Средний пульс|Average heart rate|Середній пульс
+Максимальный пульс|Max heart rate|Максимальний пульс
+Набор высоты|Elevation gain|Набір висоти
+м|m|м
+Расход за тренировку|Workout energy|Витрати за тренування
+В помещении|Indoors|У приміщенні
+Да|Yes|Так
+Нет|No|Ні
+Дополнительные показатели не записаны.|No additional metrics recorded.|Додаткові показники не записані.
+Источник:|Source:|Джерело:
+Дневная сводка: исходные подробности отдельной тренировки недоступны.|Daily summary: individual workout details are unavailable.|Денний підсумок: подробиці окремого тренування недоступні.
 `.trim().split('\n').map(line=>line.split('|'));
 const catalog=new Map(entries.map(([ru,en,uk])=>[ru,{en,uk}]));
 export const languages=['ru','en','uk'];

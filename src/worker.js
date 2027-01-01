@@ -41,7 +41,7 @@ async function googleToken(raw){
   tokens.set(signatureKey,{token:obj.access_token,until:Date.now()+Math.max(0,Number(obj.expires_in||3600)-60)*1000});return obj.access_token;
 }
 async function readSheets(profile,env){
-  const p=profile.toUpperCase(),id=env[p+'_SHEET_ID'],cred=env[p+'_GOOGLE_SERVICE_ACCOUNT'];
+  const p=profile.toUpperCase(),id=env[p+'_SHEET_ID'],cred=env.GOOGLE_SERVICE_ACCOUNT;
   if(!id||!cred)throw Error('Missing Google configuration');
   const token=await googleToken(cred),params=new URLSearchParams({valueRenderOption:'UNFORMATTED_VALUE',dateTimeRenderOption:'SERIAL_NUMBER'});
   const sets=Object.entries(ranges[profile]);for(const [,range] of sets)params.append('ranges',range);
@@ -58,7 +58,7 @@ export default {
     const route=path.match(/^\/api\/v1\/(yk|vk)\/report\/?$/);if(!route)return out({error:'not_found'},404);
     const profile=route[1],p=profile.toUpperCase(),emails=env[p+'_ALLOWED_EMAILS'];
     // Configuration and authentication are mandatory before any Google credentials are used.
-    if(!env.ACCESS_TEAM_DOMAIN||!env.ACCESS_AUD||!emails||!env[p+'_SHEET_ID']||!env[p+'_GOOGLE_SERVICE_ACCOUNT'])return out({error:'not_configured'},503);
+    if(!env.ACCESS_TEAM_DOMAIN||!env.ACCESS_AUD||!emails||!env[p+'_SHEET_ID']||!env.GOOGLE_SERVICE_ACCOUNT)return out({error:'not_configured'},503);
     const email=await verifyAccess(req,env);
     if(!email||!allowed(email,emails))return out({error:'forbidden'},403);
     try{

@@ -22,12 +22,12 @@ Protect the entire Worker (production AND previews) using Cloudflare Zero Trust 
 Set the following runtime variables and secrets in Cloudflare Settings (never commit their values):
 - `ACCESS_TEAM_DOMAIN` — HTTPS Access team domain, e.g. `https://your-team.cloudflareaccess.com`
 - `ACCESS_AUD` — application audience tag
-- `YK_ALLOWED_EMAILS` and `VK_ALLOWED_EMAILS` — comma-separated, exact authorized email addresses for each profile
+- `YK_ALLOWED_EMAILS` and `VK_ALLOWED_EMAILS` — comma-separated, exact authorized email addresses for each profile; use the same list in both settings if the same users may view both reports
 - `YK_SHEET_ID`, `VK_SHEET_ID` — the actual source spreadsheet IDs, supplied privately
-- `YK_GOOGLE_SERVICE_ACCOUNT`, `VK_GOOGLE_SERVICE_ACCOUNT` — separate JSON Google service account credentials, as **secrets**, each with read-only access to the intended workbook only
+- `GOOGLE_SERVICE_ACCOUNT` — one JSON Google service account credential, as a **secret**, with Viewer access to both specific reporting workbooks only
 - Optional `YK_REPORT_START`, `VK_REPORT_START` — ISO dates to restrict the analytical history per profile
 
-Use a Google Cloud project with Sheets API enabled. Create separate service accounts and grant each **Viewer** access to exactly the intended Google Sheet. No domain-wide delegation. When a workbook contains information outside the reporting scope, a separate private reporting-only workbook with the matching headers and restricted Viewer access is stronger isolation; the current adapter intentionally reads only specified ranges, but Google file-level Viewer permissions cover the workbook.
+Use a Google Cloud project with Sheets API enabled. Create one service account (e.g. `health-reader`) and grant it **Viewer** access to exactly the two intended Google Sheets. No project-level IAM roles, Drive folder sharing, or domain-wide delegation are required. This reduces configuration and rotation to a single secret but a leaked credential could read both workbooks, so restrict its scope and rotate it promptly if exposed. The API retains separate profile-level allowlists. When a workbook contains information outside the reporting scope, a separate private reporting-only workbook with the matching headers and restricted Viewer access is stronger isolation; the current adapter intentionally reads only specified ranges, but Google file-level Viewer permissions cover the workbook.
 
 The API refuses access when configuration, a verified Access JWT, or the profile-specific allowlist is missing; it never uses a browser-supplied spreadsheet ID. It fetches Google data server-side using the Sheets read-only scope. Every API response is no-store. Static assets contain no personal values, credentials or spreadsheet IDs. Do not store data in logs, preview fixtures, or a public Git repo.
 

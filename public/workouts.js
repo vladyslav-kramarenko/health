@@ -16,6 +16,16 @@ export function workoutsForRow(row){
  }
  return [];
 }
+// One marker per distinct sport (even if several sessions share that sport).
+// The count stays available to the accessible label and tooltip.
+export function workoutMarkers(workouts){
+ const counts=new Map();
+ for(const w of workouts){
+  const type=Object.hasOwn(workoutTypes,w.type)&&w.type!=='all'?w.type:'other';
+  counts.set(type,(counts.get(type)??0)+(finite(w.count)&&w.count>0?w.count:1));
+ }
+ return [...counts].map(([type,count])=>({type,count}));
+}
 export function workoutEntries(rows,type='all'){
  return rows.flatMap(workoutsForRow).filter(w=>type==='all'||w.type===type).sort((a,b)=>b.date.localeCompare(a.date)||(b.startMinutes??-1)-(a.startMinutes??-1));
 }

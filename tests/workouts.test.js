@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {normalize} from '../src/adapters.js';
-import {workoutEntries,workoutSummary,workoutTypeOptions} from '../public/workouts.js';
+import {workoutEntries,workoutSummary,workoutTypeOptions,workoutMarkers} from '../public/workouts.js';
 import {journeyStats} from '../public/journey.js';
 import {tr} from '../public/i18n.js';
 
@@ -68,4 +68,11 @@ test('Workout labels and details are localised',()=>{
  assert.equal(tr('Беговая дорожка','uk'),'Бігова доріжка');
  assert.equal(tr('Открыть отчёт дня','en'),'Open daily report');
  assert.equal(tr('Последняя поездка в истории →','uk'),'Остання поїздка в історії →');
+});
+
+test('Day markers keep one icon for every distinct recorded sport, not a generic badge',()=>{
+ assert.deepEqual(workoutMarkers([{type:'cycling',count:1},{type:'running',count:1},{type:'cycling',count:1},{type:'elliptical',count:1}]),[{type:'cycling',count:2},{type:'running',count:1},{type:'elliptical',count:1}]);
+ assert.deepEqual(workoutMarkers([{type:'cycling',count:3}]),[{type:'cycling',count:3}]);
+ assert.deepEqual(workoutMarkers([]),[]);
+ assert.deepEqual(workoutMarkers([{type:'unrecognised',count:1}]),[{type:'other',count:1}]);
 });

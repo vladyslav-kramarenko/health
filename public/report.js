@@ -1,6 +1,6 @@
 import {journeyStats,periodBounds,movePeriod,historySpan,lastDays,validCustomRange,moveCustomRange} from './journey.js';
 import {tr,locale,getLanguage,bindLanguage} from './i18n.js';
-import {workoutTypes,workoutsForRow,workoutEntries,workoutSummary,workoutTypeOptions} from './workouts.js';
+import {workoutTypes,workoutsForRow,workoutMarkers,workoutEntries,workoutSummary,workoutTypeOptions} from './workouts.js';
 import {weightTrajectory,recordedEnergyBalance,comparisonDates} from './weight.js';
 'use strict';
 (() => {
@@ -113,7 +113,7 @@ function renderJourney(rs){
   const state=ready?d.state:'empty',b=node('button','route-day '+state);
   b.type='button';b.disabled=state==='future'||!ready;b.setAttribute('aria-label',fmt(d.date,{weekday:'long',day:'numeric',month:'long'})+' · '+(state==='observed'?tr('день с наблюдениями'):state==='partial'?tr('оценочная запись'):state==='future'?tr('будущий день'):tr('нет данных')));
   b.setAttribute('aria-pressed',String(mode==='day'&&d.date===anchor));b.append(node('span','route-weekday',dayNames[i]),node('span','route-point',state==='observed'?'✓':state==='partial'?'≈':state==='future'?'·':String(Number(d.date.slice(-2)))),node('span','route-date',d.date===today()?tr('сегодня'):String(Number(d.date.slice(-2)))));
-  if(d.workouts.length){const badge=node('span','route-bike route-workout'),count=d.workouts.reduce((sum,w)=>sum+w.count,0);badge.append(workoutIcon(count===1?d.workouts[0].type:'all'));badge.setAttribute('aria-hidden','true');b.append(badge);b.setAttribute('aria-label',b.getAttribute('aria-label')+' · '+count+' '+tr('тренировок'));}
+  if(ready&&d.workouts.length){const {group,label}=sportMarkers(d.workouts,'route');b.append(group);b.setAttribute('aria-label',b.getAttribute('aria-label')+' · '+label);b.title=label;}
   b.onclick=()=>openDayPage(d.date);return b
  }));
  const coverage=j.coverage.filter(c=>c.id!=='food'||profile==='yk'||c.days>0);
@@ -140,6 +140,17 @@ function workoutIcon(type){
  };
  for(const d of paths[type]||paths.all)g.append(svg('path',{d}));
  return g;
+}
+function sportMarkers(workouts,context){
+ const markers=workoutMarkers(workouts),group=node('span','sport-markers '+context+'-sports'+(markers.length===1?' single':' multiple'));
+ group.setAttribute('aria-hidden','true');
+ const label=markers.map(w=>workoutLabel(w.type)+(w.count>1?' ×'+w.count:'')).join(' · ');
+ for(const w of markers){
+  const badge=node('span','sport-marker');badge.dataset.sport=w.type;
+  badge.title=workoutLabel(w.type)+(w.count>1?' ×'+w.count:'');
+  badge.append(workoutIcon(w.type));group.append(badge);
+ }
+ return {group,label};
 }
 function startClock(w){
  return valid(w.startMinutes)?new Intl.DateTimeFormat(locale(),{hour:'2-digit',minute:'2-digit',timeZone:'UTC'}).format(new Date(Date.UTC(2000,0,1,0,w.startMinutes))):'';
@@ -307,7 +318,10 @@ function renderTable(ds){
   const all=ds.slice().reverse(),list=all.slice(0,shown);
   const trs=list.map(d=>{
     const r=row(d),tableRow=node('tr'),dateCell=node('td'),btn=node('button','date-link',fmt(d,{day:'numeric',month:'short',year:'numeric'}));
-    btn.type='button';dateCell.append(btn);tableRow.append(dateCell,qualityCell(r,'weight',2),qualityCell(r,'food'),qualityCell(r,'burn'),qualityCell(r,'protein',1));
+    btn.type='button';dateCell.append(btn);
+    const workouts=workoutsForRow(r);
+    if(workouts.length){const {group,label}=sportMarkers(workouts,'history');btn.append(group);btn.setAttribute('aria-label',btn.textContent+' · '+label);btn.title=label;}
+    tableRow.append(dateCell,qualityCell(r,'weight',2),qualityCell(r,'food'),qualityCell(r,'burn'),qualityCell(r,'protein',1));
     tableRow.append(node('td',r.status==='open'||r.estimated?.some(k=>['food','burn'].includes(k))?'estimated':'',valid(r.balance)?(r.status==='open'||r.estimated?.some(k=>['food','burn'].includes(k))?'≈ ':'')+signed(r.balance):'—'));
     const headings=['Вес, кг','Питание, ккал','Расход, ккал','Белок, г','Баланс, ккал'];headings.forEach((h,i)=>tableRow.children[i+1].setAttribute('data-label',tr(h)));
     const s=node('td');s.append(node('span','quality-pill '+r.status,tr(statuses[r.status]||statuses.recorded)));tableRow.append(s);

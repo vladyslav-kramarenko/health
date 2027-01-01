@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow"><meta name="theme-color" content="#f4f6f4">
+<title>YK · Дневник здоровья</title><link rel="stylesheet" href="/styles.css"><script defer src="/yk.js"></script>
+</head>
+<body>
+<header class="top"><div class="top-inner"><a class="brand" href="/"><span class="brand-mark">+</span> HEALTH</a><span class="profile"><span class="avatar">YK</span> YK</span></div></header>
+<main class="dashboard">
+  <div class="intro"><div><p class="eyebrow">Дневник здоровья</p><h1>Ежедневный отчёт</h1><p class="date-heading" id="dateHeading"></p></div><button type="button" class="primary edit" id="editButton">＋ Добавить запись</button></div>
+  <div class="toolbar"><div class="date-controls"><button class="square" id="prev" aria-label="Предыдущий день">‹</button><label class="date-label"><span class="sr-only">Дата отчёта</span><input type="date" id="datePicker"></label><button class="square" id="next" aria-label="Следующий день">›</button><button class="quiet" id="today">Сегодня</button></div><div class="status" id="status"><span class="status-dot"></span><span id="statusText">Нет записи</span></div></div>
+  <section class="card balance" aria-labelledby="balanceTitle">
+    <div class="section-title"><h2 id="balanceTitle">Баланс энергии</h2><span class="unit">ккал</span></div>
+    <div class="summary-grid">
+      <div class="metric"><span class="metric-label">Расход</span><strong id="exp">—</strong><small id="expDetail">Покой + активность</small></div>
+      <div class="metric"><span class="metric-label">Питание</span><strong id="food">—</strong><small>За день</small></div>
+      <div class="metric accent"><span class="metric-label" id="balanceLabel">Баланс</span><strong id="deficit">—</strong><small id="balanceDetail">Расход − питание</small></div>
+    </div><p class="muted note" id="energyNote" hidden></p>
+  </section>
+  <div class="columns">
+  <section class="card week" aria-labelledby="weekTitle">
+    <div class="section-title"><div><h2 id="weekTitle">Неделя</h2><p class="muted period" id="weekPeriod"></p></div><span class="unit" id="weekCount">0 / 7</span></div>
+    <div class="week-head"><div><span class="metric-label">Подтверждённый баланс</span><strong id="weekly">—</strong><small class="muted" id="weekSource">Нет закрытых дней</small></div><div class="week-average"><span class="metric-label">Средний за день</span><strong id="average">—</strong></div></div>
+    <div id="weekDays" class="week-days" aria-label="Дни недели"></div>
+    <p class="muted note" id="weekNote"></p>
+  </section>
+  <section class="card garmin" aria-labelledby="garminTitle">
+    <div class="section-title"><h2 id="garminTitle">Garmin</h2><span class="unit">За день</span></div>
+    <div class="vitals">
+      <div><span>Шаги</span><strong id="steps">—</strong></div>
+      <div><span>Сон</span><strong id="sleep">—</strong></div>
+      <div><span>Оценка сна</span><strong id="sleepScore">—</strong></div>
+      <div><span>Пульс покоя</span><strong id="restingHR">—</strong></div>
+      <div><span>HRV</span><strong id="hrv">—</strong></div>
+      <div><span>Стресс</span><strong id="stress">—</strong></div>
+    </div>
+  </section>
+  </div>
+  <section class="card extra"><div class="section-title"><h2>Вес и питание</h2></div><div class="vitals extra-grid"><div><span>Вес, кг</span><strong id="weight">—</strong></div><div><span>Белки, г</span><strong id="protein">—</strong></div><div><span>Жиры, г</span><strong id="fat">—</strong></div><div><span>Углеводы, г</span><strong id="carbs">—</strong></div></div></section>
+  <section class="card history"><div class="section-title"><h2>Последние записи</h2><span class="unit" id="historyCount"></span></div><div id="historyList" class="history-list"></div></section>
+  <section class="card notes"><div class="section-title"><h2>Заметки</h2></div><p id="notesText" class="notes-text">Нет заметок.</p></section>
+  <footer><p>Записи хранятся в этом браузере. Экспортируйте копию для переноса на другое устройство.</p><div class="footer-buttons"><button type="button" class="secondary" id="importButton">Импорт</button><button type="button" class="secondary" id="exportButton">Экспорт JSON</button><input type="file" id="importFile" accept=".json,.html,.htm,application/json,text/html" hidden></div><p id="feedback" role="status" class="feedback"></p></footer>
+</main>
+<dialog id="editDialog"><form id="editForm"><div class="section-title"><h2 id="dialogTitle">Запись за день</h2><button type="button" id="closeDialog" class="square" aria-label="Закрыть">×</button></div><p class="muted" id="editDate"></p><div class="form-grid" id="formFields"></div><label class="check"><input type="checkbox" name="dayClosed"> День закрыт (данные подтверждены)</label><label>Заметки<textarea name="notes" rows="3" maxlength="10000" placeholder="Самочувствие, тренировка, наблюдения"></textarea></label><p class="muted">Оставьте поле пустым, если данных нет. Ноль — это измеренное значение.</p><div class="dialog-actions"><button type="button" class="danger" id="deleteButton">Удалить запись</button><button type="submit" class="primary">Сохранить</button></div><p role="alert" id="formFeedback" class="feedback"></p></form></dialog>
+</body>
+</html>

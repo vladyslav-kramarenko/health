@@ -67,3 +67,17 @@ body{background:var(--bg)}.top{position:sticky;top:0;z-index:10}.top-inner{max-w
 .period-nav.all-history>.nav-arrow{display:none}
 @media(max-width:1050px){.period-nav.all-history{grid-column:1/-1;padding:8px 4px}}
 @media(max-width:760px){.period-nav.all-history .range-label{font-size:14px}}
+
+/* Keep global period controls accessible while any report section scrolls. */
+.period-bar{position:sticky;top:var(--health-header-height,69px);z-index:9;box-shadow:0 5px 16px #00000012}
+html{scroll-padding-top:calc(var(--health-header-height,69px) + 150px)}
+@media(max-width:760px){
+ .period-bar{padding:7px;gap:5px;border-radius:12px}
+ .period-tabs button{min-height:38px}
+ .period-nav{grid-template-columns:40px 1fr 40px}
+ .period-nav .nav-arrow{width:40px;height:40px;min-height:40px}
+ .period-tools .today-button{min-height:32px;padding:5px 9px}
+ .period-tools{padding-bottom:1px}
+ .period-nav.all-history{grid-template-columns:1fr;padding:5px 4px}
+}
+@media print{.period-bar{position:static}}

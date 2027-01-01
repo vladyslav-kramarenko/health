@@ -114,9 +114,6 @@ function renderJourney(rs){
  show('bikeNote',!ready?'Ожидаем данные.':b.count?'По записям тренировок.':j.allCycling.count?'В этом периоде нет записанных велопоездок.':'В истории пока нет записанных велопоездок.');
  $('bikeLatest').hidden=!ready||!j.allCycling.latest;$('bikeLatest').onclick=()=>openDayPage(j.allCycling.latest);
  $('cycling').classList.toggle('has-ride',ready&&b.count>0);
- const earned=j.badges.filter(a=>a.earned).length;show('achievementLabel',ready?earned+' из '+j.badges.length+' отметок · '+j.observations+' дней с наблюдениями':'Достижения за ведение дневника');
- const symbols={start:'✓',week:'7',month:'30',bike:''};
- $('achievements').replaceChildren(...j.badges.map(a=>{const card=node('article','achievement '+(ready&&a.earned?'earned':'pending'));const emblem=node('span','achievement-emblem',symbols[a.id]);if(a.id==='bike')emblem.append(document.querySelector('.bike-icon svg').cloneNode(true));emblem.setAttribute('aria-hidden','true');const content=node('div','achievement-copy');content.append(node('strong','',a.name),node('span','',a.description));card.append(emblem,content,node('span','achievement-state',ready&&a.earned?'Открыто':'Ещё впереди'));return card}));
 }
 function renderMetrics(rs){
   const seen=rs.filter(r=>r.status!=='missing'),balances=rs.map(balance).filter(valid),sum=balances.length?balances.reduce((a,b)=>a+b,0):null;

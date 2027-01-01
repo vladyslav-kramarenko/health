@@ -24,10 +24,10 @@ test('Checkpoints reward observations, not large deficit, weight change, high ac
   {date:'2027-01-02',status:'recorded',steps:5000}
  ];
  const s=journeyStats(records,'2026-12-28','2027-01-01',3);
- assert.equal(s.recorded,3);assert.equal(s.observations,3);assert.equal(s.progress,1);
+ assert.equal(s.recorded,3);assert.equal(s.progress,1);
  assert.deepEqual(s.days.map(d=>d.state),['observed','partial','partial','observed','observed','future','future']);
- assert.equal(s.badges.find(b=>b.id==='bike').earned,true);
- assert.equal(s.badges.find(b=>b.id==='week').earned,false);
+ assert.equal(s.allCycling.count,1);
+ assert.equal(s.allCycling.latest,'2027-01-01');
  assert.equal(hasObservation({status:'recorded',balance:9999}),false);
  const other=records.map(r=>({...r,weight:r.weight?60:r.weight,steps:r.steps===0?8000:r.steps,balance:0}));
  assert.equal(journeyStats(other,'2026-12-28','2027-01-01',3).recorded,s.recorded);

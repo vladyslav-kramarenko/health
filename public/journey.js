@@ -42,18 +42,11 @@ export function journeyStats(rows,weekStart,today,target=5){
   });
   const weekRows=days.map(d=>unique.get(d.date)).filter(Boolean);
   const recorded=days.filter(d=>d.state==='observed').length;
-  const observations=history.filter(hasObservation).length;
   const coverage=categories.map(c=>({...c,days:weekRows.filter(row=>c.keys.some(key=>observed(row,key))).length}));
   const allCycling=cyclingSummary(history);
-  const badges=[
-    {id:'start',name:'Первый шаг',description:'Есть хотя бы один день с наблюдениями',earned:observations>=1},
-    {id:'week',name:'Семь отметок',description:'7 дней с наблюдениями — не обязательно подряд',earned:observations>=7},
-    {id:'month',name:'30 отметок',description:'30 дней с наблюдениями в истории',earned:observations>=30},
-    {id:'bike',name:'На двух колёсах',description:'В истории есть записанная велопрогулка',earned:allCycling.count>0}
-  ];
   const safeTarget=[3,5,7].includes(target)?target:5;
-  return {days,recorded,target:safeTarget,progress:Math.min(recorded/safeTarget,1),observations,
-    coverage,weekCycling:cyclingSummary(weekRows),allCycling,badges};
+  return {days,recorded,target:safeTarget,progress:Math.min(recorded/safeTarget,1),
+    coverage,weekCycling:cyclingSummary(weekRows),allCycling};
 }
 const isoDate=d=>d.toISOString().slice(0,10);
 export function periodBounds(mode,anchor){

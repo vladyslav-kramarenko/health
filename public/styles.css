@@ -105,43 +105,58 @@ html{scroll-padding-top:calc(var(--health-header-height,69px) + 150px)}
  .custom-tools .today-button{padding:6px 4px;font-size:10px}
 }
 
-/* YK — a restrained dusty-rose / wine accent over the shared sage dashboard.
-   Data, success and warning colors retain their original meanings. */
+/* Shared profile styling: dusty rose for YK, steel blue for VK.
+   Success, warning and chart colors keep their semantic meanings. */
 body[data-profile="yk"]{
- --yk-accent:#8f3b62;--yk-soft:#f6e7ee;--yk-line:#e4b7cc;--focus:#a54d75
+ --profile-accent:#8f3b62;--profile-soft:#f6e7ee;--profile-line:#e4b7cc;--focus:#a54d75;
+ --profile-hero-top:#694253;--profile-hero-base:#392934;--profile-hero-border:#6b495b;
+ --profile-hero-text:#eac1d3;--profile-ring:#efb9d0;--profile-select-border:#a67b8e;
+ --profile-select-bg:#482f3ccc;--profile-route-active:#efb9d01c;--profile-route-outline:#f2c6d9
+}
+body[data-profile="vk"]{
+ --profile-accent:#315d89;--profile-soft:#e7eef8;--profile-line:#b8cce3;--focus:#4778a8;
+ --profile-hero-top:#41597b;--profile-hero-base:#27374e;--profile-hero-border:#4c6281;
+ --profile-hero-text:#c2d7ee;--profile-ring:#b6d1f2;--profile-select-border:#7793b6;
+ --profile-select-bg:#30455ecc;--profile-route-active:#b6d1f21c;--profile-route-outline:#d5e6fc
 }
 @media(prefers-color-scheme:dark){
  :root:not([data-theme="light"]) body[data-profile="yk"]{
-  --yk-accent:#efb0cc;--yk-soft:#392932;--yk-line:#694353;--focus:#efb0cc
+  --profile-accent:#efb0cc;--profile-soft:#392932;--profile-line:#694353;--focus:#efb0cc
+ }
+ :root:not([data-theme="light"]) body[data-profile="vk"]{
+  --profile-accent:#b6d1f2;--profile-soft:#27374b;--profile-line:#4c6281;--focus:#b6d1f2
  }
 }
 [data-theme="dark"] body[data-profile="yk"]{
- --yk-accent:#efb0cc;--yk-soft:#392932;--yk-line:#694353;--focus:#efb0cc
+ --profile-accent:#efb0cc;--profile-soft:#392932;--profile-line:#694353;--focus:#efb0cc
 }
-body[data-profile="yk"] .profile-nav a[aria-current],
-body[data-profile="yk"] .period-tabs button.active,
-body[data-profile="yk"] .chart-range button.active{
- background:var(--yk-soft);color:var(--yk-accent)
+[data-theme="dark"] body[data-profile="vk"]{
+ --profile-accent:#b6d1f2;--profile-soft:#27374b;--profile-line:#4c6281;--focus:#b6d1f2
 }
-body[data-profile="yk"] .intro .eyebrow,
-body[data-profile="yk"] .date-link{color:var(--yk-accent)}
-body[data-profile="yk"] .today-button{background:var(--yk-soft);color:var(--yk-accent)}
-body[data-profile="yk"] .nav-arrow:hover:not(:disabled){background:var(--yk-soft);border-color:var(--yk-line);color:var(--yk-accent)}
-body[data-profile="yk"] .metric.accent,
-body[data-profile="yk"] .daily-highlights .metric.accent{
- background:var(--yk-soft);border:1px solid var(--yk-line)
+body[data-profile] .profile-nav a[aria-current],
+body[data-profile] .period-tabs button.active,
+body[data-profile] .chart-range button.active{
+ background:var(--profile-soft);color:var(--profile-accent)
 }
-body[data-profile="yk"] .metric.accent .metric-value{color:var(--yk-accent)}
-body[data-profile="yk"] .journey-card{
- background:radial-gradient(ellipse at 93% 4%,#694253 0%,transparent 65%),linear-gradient(145deg,#392934,#192f28);
- border-color:#6b495b
+body[data-profile] .intro .eyebrow,
+body[data-profile] .date-link{color:var(--profile-accent)}
+body[data-profile] .today-button{background:var(--profile-soft);color:var(--profile-accent)}
+body[data-profile] .nav-arrow:hover:not(:disabled){background:var(--profile-soft);border-color:var(--profile-line);color:var(--profile-accent)}
+body[data-profile] .metric.accent,
+body[data-profile] .daily-highlights .metric.accent{
+ background:var(--profile-soft);border:1px solid var(--profile-line)
 }
-body[data-profile="yk"] .journey-card .eyebrow{color:#eac1d3}
-body[data-profile="yk"] .journey-count strong{color:#efb9d0}
-body[data-profile="yk"] .ring-progress{stroke:#efb9d0}
-body[data-profile="yk"] .goal-control select{border-color:#a67b8e;background:#482f3ccc}
-body[data-profile="yk"] .route-day[aria-pressed="true"]{background:#efb9d01c}
-body[data-profile="yk"] .route-day[aria-pressed="true"] .route-point{outline-color:#f2c6d9}
+body[data-profile] .metric.accent .metric-value{color:var(--profile-accent)}
+body[data-profile] .journey-card{
+ background:radial-gradient(ellipse at 93% 4%,var(--profile-hero-top) 0%,transparent 65%),linear-gradient(145deg,var(--profile-hero-base),#192f28);
+ border-color:var(--profile-hero-border)
+}
+body[data-profile] .journey-card .eyebrow{color:var(--profile-hero-text)}
+body[data-profile] .journey-count strong{color:var(--profile-ring)}
+body[data-profile] .ring-progress{stroke:var(--profile-ring)}
+body[data-profile] .goal-control select{border-color:var(--profile-select-border);background:var(--profile-select-bg)}
+body[data-profile] .route-day[aria-pressed="true"]{background:var(--profile-route-active)}
+body[data-profile] .route-day[aria-pressed="true"] .route-point{outline-color:var(--profile-route-outline)}
 
 .language-select{font:inherit;font-size:12px;font-weight:700;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;min-height:36px;max-width:62px;padding:5px 6px;flex:none;cursor:pointer}
 .language-select:focus-visible{outline:2px solid var(--focus);outline-offset:2px}

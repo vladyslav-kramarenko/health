@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {periodBounds,movePeriod,journeyStats,cyclingSummary,hasObservation} from '../public/journey.js';
+import {periodBounds,movePeriod,journeyStats,cyclingSummary,hasObservation,historySpan} from '../public/journey.js';
 import {normalize} from '../src/adapters.js';
 test('Calendar ranges use Monday and actual month/year boundaries',()=>{
  assert.deepEqual(periodBounds('week','2027-01-01'),['2026-12-28','2027-01-03']);
@@ -49,4 +49,11 @@ test('Cycling metrics cover only known actual rides in both source structures',(
   assert.deepEqual(s.duration,{value:80,known:2});
   assert.equal(rows.at(-1).status,'recorded');
  }
+});
+
+test('All-history coverage includes both date endpoints and handles multiple years',()=>{
+ assert.deepEqual(historySpan('2026-12-31','2027-01-01'),{days:2,years:0,months:0});
+ assert.deepEqual(historySpan('2026-01-01','2026-12-31'),{days:365,years:1,months:0});
+ assert.deepEqual(historySpan('2024-01-01','2026-02-28'),{days:790,years:2,months:2});
+ assert.equal(historySpan(null,'2027-01-01'),null);
 });

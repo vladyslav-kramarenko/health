@@ -1,4 +1,4 @@
-import {journeyStats,cyclingSummary,periodBounds,movePeriod} from './journey.js';
+import {journeyStats,cyclingSummary,periodBounds,movePeriod,historySpan} from './journey.js';
 'use strict';
 (() => {
 const $=id=>document.getElementById(id), profile=location.pathname.startsWith('/vk')?'vk':'yk';
@@ -15,12 +15,14 @@ const empty=d=>({date:d,weight:null,food:null,burn:null,protein:null,balance:nul
 let rows=[], byDate=new Map(),mode='day',anchor=today(),chartDays=0,chartEnd=null,chartSelection=null,shown=pageSize(),isDemo=false,calcPoints=new Map(),lastLoad=null,loaded=false;
 const row=d=>byDate.get(d)||empty(d);
 const balance=r=>r.status!=='open'&&r.status!=='missing'&&valid(r.balance)?r.balance:null;
-const rangeLabel=(a,b)=>fmt(a,{day:'numeric',month:'short'})+' — '+fmt(b,{day:'numeric',month:'short',year:'numeric'});
+const rangeLabel=(a,b,full=false)=>fmt(a,{day:'numeric',month:'short',...((full||a.slice(0,4)!==b.slice(0,4))?{year:'numeric'}:{})})+' — '+fmt(b,{day:'numeric',month:'short',year:'numeric'});
+const historyEnd=()=>rows.at(-1)?.date>today()?today():rows.at(-1)?.date;
+const historyDuration=()=>{const span=historySpan(rows[0]?.date,historyEnd());if(!span)return '';const plural=new Intl.PluralRules('ru');const word=(value,one,few,many)=>({one,few,many,other:many})[plural.select(value)];const calendar=n(span.days)+' '+word(span.days,'календарный день','календарных дня','календарных дней');return span.years>0?span.years+' '+word(span.years,'год','года','лет')+(span.months?' '+span.months+' мес.':'')+' · '+calendar:calendar};
 const dateList=(a,b)=>Array.from({length:Math.max(0,Math.min(10000,diff(b,a)+1))},(_,i)=>shift(a,i));
 const inPeriod=()=>{if(mode==='all')return rows.length?dateList(rows[0].date,rows.at(-1).date>today()?today():rows.at(-1).date):[];const [start,end]=periodBounds(mode,anchor);return dateList(start,end>today()?today():end)};
 const labels={day:'День',week:'Неделя',month:'Месяц',year:'Год',all:'Вся история'};
 const tabIds={day:'daily',week:'weekly',month:'monthly',year:'yearly',all:'allTime'};
-function periodTitle(){if(mode==='all')return rows.length?rangeLabel(rows[0].date,rows.at(-1).date):'Вся история';if(mode==='day')return fmt(anchor,{day:'numeric',month:'long',year:'numeric'});if(mode==='week'){const [a,b]=periodBounds(mode,anchor);return rangeLabel(a,b)}if(mode==='month'){const str=fmt(anchor,{month:'long',year:'numeric'});return str[0].toUpperCase()+str.slice(1)}return anchor.slice(0,4)+' год'}
+function periodTitle(){if(mode==='all')return rows.length?rangeLabel(rows[0].date,historyEnd(),true):'Вся история';if(mode==='day')return fmt(anchor,{day:'numeric',month:'long',year:'numeric'});if(mode==='week'){const [a,b]=periodBounds(mode,anchor);return rangeLabel(a,b)}if(mode==='month'){const str=fmt(anchor,{month:'long',year:'numeric'});return str[0].toUpperCase()+str.slice(1)}return anchor.slice(0,4)+' год'}
 const nextAllowed=()=>mode!=='all'&&periodBounds(mode,movePeriod(mode,anchor,1))[0]<=today();
 const prevAllowed=()=>mode!=='all'&&(!rows.length||periodBounds(mode,anchor)[0]>periodBounds(mode,rows[0].date)[0]);
 const average=(a,k)=>{const vs=a.map(x=>x[k]).filter(valid);return vs.length?vs.reduce((s,v)=>s+v,0)/vs.length:null};
@@ -37,10 +39,10 @@ function prepare(data){
   chartEnd=null;chartSelection=null;shown=pageSize();render();
 }
 function sourceState(label,cls=''){const e=$('sourceState');e.className='source-state '+cls;e.replaceChildren(node('i'),document.createTextNode(label))}
-function notice(title,text,demo=false){$('notice').hidden=false;show('noticeTitle',title);show('noticeText',text);$('demo').hidden=!demo}
+function notice(title,text,demo=false,retry=demo){$('notice').hidden=false;show('noticeTitle',title);show('noticeText',text);$('demo').hidden=!demo;$('retry').hidden=!retry;$('retry').textContent=isDemo?'Подключить данные':'Повторить попытку'}
 function hideNotice(){$('notice').hidden=true}
 async function load(){
-  isDemo=false;$('refresh').disabled=true;document.body.classList.add('syncing');sourceState('Загрузка');hideNotice();
+  const wasDemo=isDemo;isDemo=false;$('retry').disabled=true;document.body.classList.add('syncing');sourceState('Загрузка');hideNotice();if(wasDemo){loaded=false;prepare([])}
   try{
     const res=await fetch('/api/v1/'+profile+'/report',{credentials:'same-origin',cache:'no-store',redirect:'error'});
     let data;try{data=await res.json()}catch{throw Error('access')}
@@ -51,7 +53,7 @@ async function load(){
     lastLoad=null;loaded=false;prepare([]);sourceState('Нет подключения','error');
     const msg=err.message==='not_configured'?'Доступ к таблице и Cloudflare Access ещё не настроены.':err.message==='forbidden'||err.message==='access'?'Нет разрешения на просмотр этого профиля. Войдите под разрешённым аккаунтом.':'Не удалось получить данные из Google Sheets. Повторите попытку.';
     notice('Данные недоступны',msg+' Можно посмотреть интерфейс на вымышленных данных.',true)
-  }finally{$('refresh').disabled=false;document.body.classList.remove('syncing');if(!loaded)render()}
+  }finally{$('retry').disabled=false;document.body.classList.remove('syncing');if(!loaded)render()}
 }
 function demo(){
   isDemo=true;loaded=true;lastLoad=null;let out=[],end=shift(today(),-1);
@@ -63,7 +65,7 @@ function demo(){
     if(profile==='yk'){if(i%8!==0){r.food=2100+Math.round(200*Math.cos(i*.7));r.protein=100+Math.round(14*Math.sin(i));r.balance=r.burn-r.food;r.estimated=r.status==='estimate'?['food']:[];r.hrv=40+Math.round(8*Math.cos(i*.3))}}
     out.push(r)
   }
-  notice('Демонстрационные данные','Все значения на странице вымышлены и не относятся к вашему здоровью. Обновите отчёт, чтобы вернуться к подключению.');
+  notice('Демонстрационные данные','Все значения на странице вымышлены и не относятся к вашему здоровью. Можно повторно подключиться к Google Sheets.',false,true);
   sourceState('Демо','demo');prepare(out)
 }
 function metric(label,value,unit,desc,accent=false){
@@ -81,7 +83,7 @@ function renderDaily(){
  const chosen=primary.map(k=>dayLabels.find(l=>l[0]===k)).filter(Boolean);
  $('dailyHighlights').replaceChildren(...(has?chosen.map(([k,label,unit,decimals])=>metric(label,getDayValue(r,k,unit,decimals),unit==='duration'?'':unit,valid(r[k])?r.source?.[k]||'Записано':'Нет данных',k==='weight')):[]));
  if(!has){
-   const empty=node('div','day-empty');empty.append(node('strong','',loaded?'На эту дату нет записей':document.body.classList.contains('syncing')?'Загрузка дневника…':'Записи пока недоступны'),node('p','sub',loaded?'Перейди на другую дату стрелками или обнови отчёт.':document.body.classList.contains('syncing')?'Получаем актуальные записи.':'Попробуй обновить отчёт.'));$('dailyFields').replaceChildren(empty);
+   const empty=node('div','day-empty');empty.append(node('strong','',loaded?'На эту дату нет записей':document.body.classList.contains('syncing')?'Загрузка дневника…':'Записи пока недоступны'),node('p','sub',loaded?'Перейди на другую дату стрелками или через календарь.':document.body.classList.contains('syncing')?'Получаем актуальные записи.':'Повтори попытку подключения.'));$('dailyFields').replaceChildren(empty);
  }else{
    const other=dayLabels.filter(([k])=>!primary.includes(k)&&valid(r[k]));
    const details=other.map(([k,label,unit,decimals])=>{const e=node('div','daily-field');e.append(node('span','',label),node('strong','',getDayValue(r,k,unit,decimals)+(unit&&unit!=='duration'?' '+unit:'')));return e});
@@ -236,6 +238,7 @@ function resetCharts(){chartEnd=null;chartSelection=null;shown=pageSize()}
 function render(){
   const ds=inPeriod(),rs=ds.map(row),isDay=mode==='day';
   show('periodLabel',isDay?(anchor===today()?'Сегодня · Данные дня':'Дневной отчёт'):labels[mode]+' · Обзор данных');show('rangeLabel',periodTitle());
+  $('periodNav').classList.toggle('all-history',mode==='all');const span=mode==='all'?historyDuration():'';show('rangeDuration',span);$('rangeDuration').hidden=!span;
   for(const [key,id] of Object.entries(tabIds)){const el=$(id);el.classList.toggle('active',mode===key);el.setAttribute('aria-pressed',String(mode===key))}
   $('prev').disabled=!prevAllowed();$('next').disabled=!nextAllowed();$('periodTools').hidden=mode==='all';$('datePicker').value=anchor;$('datePicker').max=today();
   $('today').textContent={day:'Сегодня',week:'Эта неделя',month:'Этот месяц',year:'Этот год'}[mode]||'Сегодня';
@@ -257,7 +260,7 @@ $('journeyGoal').onchange=()=>{try{localStorage.setItem('health-ui-weekly-goal-'
 for(const b of document.querySelectorAll('[data-days]'))b.onclick=()=>{chartDays=Number(b.dataset.days);chartEnd=null;chartSelection=null;for(const peer of document.querySelectorAll('[data-days]'))peer.classList.toggle('active',peer===b);renderWeight(inPeriod())};
 $('chartPrev').onclick=()=>{chartEnd=shift(chartEnd,-chartDays);if(chartEnd<inPeriod()[0])chartEnd=inPeriod()[0];chartSelection=null;renderWeight(inPeriod())};
 $('chartNext').onclick=()=>{chartEnd=shift(chartEnd,chartDays);if(chartEnd>inPeriod().at(-1))chartEnd=inPeriod().at(-1);chartSelection=null;renderWeight(inPeriod())};
-$('moreRows').onclick=()=>{shown+=pageSize();renderTable(inPeriod())};$('closeDialog').onclick=()=>$('dayDialog').close();$('print').onclick=()=>window.print();$('refresh').onclick=load;$('demo').onclick=demo;
+$('moreRows').onclick=()=>{shown+=pageSize();renderTable(inPeriod())};$('closeDialog').onclick=()=>$('dayDialog').close();$('print').onclick=()=>window.print();$('retry').onclick=load;$('demo').onclick=demo;
 let resize;window.addEventListener('resize',()=>{clearTimeout(resize);resize=setTimeout(()=>{if(mode!=='day'){renderWeight(inPeriod());renderEnergy(inPeriod().map(row));renderTable(inPeriod())}},120)});
 document.body.classList.add('syncing');render();load();
 })();

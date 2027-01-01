@@ -9,9 +9,9 @@ One read-only dashboard based on the earlier ChatGPT Sites weekly weight report,
 - `/vk` — VK report (Daily Activity, RENPHO/Weight, Sleep Nights, Workouts)
 - `/api/v1/{profile}/report` — protected, normalized report data, read-only
 
-The dashboard opens to the current calendar day in Vancouver. Day / week (Monday–Sunday) / month / year / all-history tabs share one date navigator: arrows move by the selected calendar unit, date selection jumps directly, and the current-period button returns to today. History tables link to the standalone daily view. Period summaries, actual/estimated weight chart, 7/14/30-day zoom, energy chart, print/PDF, and honest missing/estimated labels remain available.
+The dashboard opens to the current calendar day in Vancouver. Day / week (Monday–Sunday) / month / year / all-history tabs share one date navigator: arrows move by the selected calendar unit, date selection jumps directly, and the current-period button returns to today. All-history displays both endpoint years and inclusive calendar coverage (including gaps). History tables link to the standalone daily view. Period summaries, actual/estimated weight chart, 7/14/30-day zoom, energy chart, print/PDF, and honest missing/estimated labels remain available.
 
-The weekly checkpoint route, progress ring and achievements show days with observed data, not weight loss, calorie deficits, or exercise intensity. The optional weekly observation goal (3/5/7 days) never removes achievements for missed days. Cycling counts and known distance/time derive from explicitly classified Activities (YK) and Workouts (VK); missing ride metrics are not inferred, and repeat source IDs are deduplicated. Only the theme and weekly observation goal are saved in browser preferences, never health data. The old HTML local-data editor is intentionally replaced by read-only Google Sheets integration. If the API is not configured, a clearly labeled sample-data mode may be selected. No health data is persisted in the browser.
+The weekly checkpoint route, progress ring and achievements show days with observed data, not weight loss, calorie deficits, or exercise intensity. The optional weekly observation goal (3/5/7 days) never removes achievements for missed days. Cycling counts and known distance/time derive from explicitly classified Activities (YK) and Workouts (VK); missing ride metrics are not inferred, and repeat source IDs are deduplicated. Only the theme and weekly observation goal are saved in browser preferences, never health data. The old HTML local-data editor is intentionally replaced by read-only Google Sheets integration. If the API is not configured, a clearly labeled sample-data mode may be selected. No health data is persisted in the browser. Reports automatically fetch current records on every page load; retry is offered only after a connection error or in demo mode.
 
 ## Deployment
 
@@ -46,4 +46,4 @@ Run unit tests locally; required integration checks in production after configur
 - verify each profile loads exactly its own sources;
 - compare daily totals, baseline, and quality flags with the original report;
 - confirm unauthorized access to both profiles is rejected, including direct API URLs;
-- confirm updates to Sheets appear on the next refresh without redeploy.
+- confirm updates to Sheets appear on the next page load without redeploy.

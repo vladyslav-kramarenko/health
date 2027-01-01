@@ -71,3 +71,17 @@ export function movePeriod(mode,anchor,offset){
   const last=new Date(Date.UTC(first.getUTCFullYear(),first.getUTCMonth()+1,0)).getUTCDate();
   first.setUTCDate(Math.min(date,last));return isoDate(first);
 }
+
+// Calendar coverage, including both endpoints. Gaps are part of the date range,
+// not evidence that every day has observations.
+export function historySpan(start,end){
+  if(!start||!end||end<start)return null;
+  const stop=day(end,1);
+  const days=Math.round((Date.parse(stop+'T00:00:00Z')-Date.parse(start+'T00:00:00Z'))/86400000);
+  let years=Number(stop.slice(0,4))-Number(start.slice(0,4));
+  if(movePeriod('year',start,years)>stop)years--;
+  const afterYears=movePeriod('year',start,years);
+  let months=(Number(stop.slice(0,4))-Number(afterYears.slice(0,4)))*12+Number(stop.slice(5,7))-Number(afterYears.slice(5,7));
+  if(movePeriod('month',afterYears,months)>stop)months--;
+  return {days,years,months};
+}

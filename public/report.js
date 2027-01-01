@@ -3,6 +3,7 @@ import {tr,locale,getLanguage,bindLanguage} from './i18n.js';
 import {workoutTypes,workoutsForRow,workoutMarkers,workoutEntries,workoutSummary,workoutTypeOptions} from './workouts.js';
 import {previousRange,recordedMetric,workoutCoverage,recoveryMetrics,metricDelta,weightTrend,sportMetrics,monthCalendar,moveMonth,energyBuckets} from './analytics.js';
 import {createMotion} from './motion.js';
+import {compactState} from './compact.js';
 import {weightTrajectory,recordedEnergyBalance,comparisonDates} from './weight.js';
 'use strict';
 (() => {
@@ -577,10 +578,16 @@ $('calendarNext').onclick=()=>{calendarFocus=moveMonth(calendarFocus,1);renderCa
 $('compactDates').onclick=()=>{compactExpanded=!compactExpanded;updateCompact()};
 function updateCompact(){
  const bar=document.querySelector('.period-bar'),mobile=matchMedia('(max-width:760px)').matches;
- const stuck=mobile&&document.querySelector('.intro').getBoundingClientRect().bottom<=document.querySelector('.top').getBoundingClientRect().bottom;
- if(!stuck)compactExpanded=false;
- bar.classList.toggle('compact',stuck);bar.classList.toggle('dates-expanded',compactExpanded);
- $('compactDates').hidden=!stuck||mode==='all';$('compactDates').setAttribute('aria-expanded',String(compactExpanded));show('compactDates',tr(compactExpanded?'Даты ▴':'Даты ▾'));
+ const previous=bar.classList.contains('compact'),stuck=compactState(previous,mobile,$('periodTrigger').getBoundingClientRect().top,document.querySelector('.top').getBoundingClientRect().bottom);
+ if(!stuck||mode==='all')compactExpanded=false;
+ else if(!previous&&document.activeElement?.closest('#periodTools,#customTools'))compactExpanded=true;
+ // Do not write text or attributes again on every scroll frame.
+ if(previous!==stuck)bar.classList.toggle('compact',stuck);
+ if(bar.classList.contains('dates-expanded')!==compactExpanded)bar.classList.toggle('dates-expanded',compactExpanded);
+ const toggle=$('compactDates'),hidden=!stuck||mode==='all',expanded=String(compactExpanded),label=tr(compactExpanded?'Даты ▴':'Даты ▾');
+ if(toggle.hidden!==hidden)toggle.hidden=hidden;
+ if(toggle.getAttribute('aria-expanded')!==expanded)toggle.setAttribute('aria-expanded',expanded);
+ if(toggle.textContent!==label)toggle.textContent=label;
 }
 let scrollPending=false;window.addEventListener('scroll',()=>{if(!scrollPending){scrollPending=true;requestAnimationFrame(()=>{scrollPending=false;updateCompact()})}},{passive:true});
 let resize;window.addEventListener('resize',()=>{clearTimeout(resize);resize=setTimeout(()=>{const ds=inPeriod(),rs=ds.map(row);updateCompact();if(mode!=='day'){renderWeight(chartDates());renderEnergy(rs);renderTable(ds)}renderRecovery(ds,rs);renderSportAnalytics(rs,sportMetrics(rs,workoutFilter),loaded||isDemo)},120)});

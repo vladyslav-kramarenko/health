@@ -419,3 +419,8 @@ html[data-motion="off"] *,html[data-motion="off"] *::before,html[data-motion="of
 .calendar-legend span{display:inline-flex;align-items:center;gap:5px}
 .calendar-data-dot{display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--green)}
 .calendar-sport-dot{display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--profile-soft,var(--blue-soft));border:1px solid var(--profile-line,var(--line))}
+
+/* Sticky navigation must not move the document scroll anchor when its date
+   controls collapse. The zero-height sentinel is independent of hero motion. */
+.period-trigger{height:0;min-height:0;pointer-events:none;overflow-anchor:none}
+@media(max-width:760px){html,body{overflow-anchor:none}}

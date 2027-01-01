@@ -19,6 +19,10 @@ For multi-day finite selections, comparison uses the immediately preceding equal
 
 The workout journal shows distribution by actual workout count, sport-specific distance, weighted average pace/speed from sessions with both recorded duration and distance, average recorded session heart rate and elevation coverage; session trends and detail dialogs remain available. The activity calendar displays the month in focus, with recorded sport icons and day-report navigation. The weight chart adds a trailing seven-calendar-day arithmetic mean on measured dates with at least two actual measurements, preserves the original calculated historical model, and makes that model optional (hidden when unavailable). Nutrition tabs show intake/expenditure, signed energy balance, and protein; daily/weekly charts use independent denominators and exclude preliminary balances. No metric suggests a deficit or exercise target. Mobile date controls collapse beneath the sticky header and can be expanded without changing the selected period. All changes are presentation-only, retaining Sheets as the authoritative store and read-only access.
 
+## Visual experience
+
+Profile-specific surface gradients, compact section shortcuts, and factual sparklines create visual hierarchy without new personal data or scoring. Short viewport and chart entrance effects are optional, never block controls, and respect the operating system’s reduced-motion preference. The visual effects preference is stored locally alongside theme and language; charts retain the same source values. Workout details use a mobile bottom sheet and a centred desktop dialog.
+
 ## Deployment
 
 Cloudflare Worker: `health`, production branch `main`, custom domain `health.kramarenko.info`. There is no frontend build dependency. Set build command to blank or `npm test`; deploy command `npx wrangler deploy`. Tests run locally with `npm test`.

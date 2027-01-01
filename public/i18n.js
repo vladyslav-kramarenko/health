@@ -383,6 +383,18 @@ Sleep Nights · день пробуждения|Sleep Nights · wake date|Sleep 
 ранее|previously|раніше
 Сравнение с:|Compared with:|Порівняння з:
 Для всей истории предыдущий период недоступен.|No previous period for all-history view.|Для всієї історії попередній період недоступний.
+Разделы отчёта|Report sections|Розділи звіту
+Обзор|Overview|Огляд
+Сравнение|Comparison|Порівняння
+История|History|Історія
+Календарь|Calendar|Календар
+Эффекты вкл.|Motion on|Ефекти увімк.
+Эффекты выкл.|Motion off|Ефекти вимк.
+Эффекты отключены настройкой системы|Motion disabled by system preference|Ефекти вимкнено налаштуванням системи
+Отключить визуальные эффекты|Turn off visual effects|Вимкнути візуальні ефекти
+Включить визуальные эффекты|Turn on visual effects|Увімкнути візуальні ефекти
+Динамика за период|Trend for selected period|Динаміка за період
+Показать динамику:|Show trend:|Показати динаміку:
 `.trim().split('\n').map(line=>line.split('|'));
 const catalog=new Map(entries.map(([ru,en,uk])=>[ru,{en,uk}]));
 export const languages=['ru','en','uk'];

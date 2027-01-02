@@ -107,7 +107,7 @@ function renderJourney(rs){
  const focus=mode==='all'?today():mode==='custom'?customRange[1]:anchor,weekStart=mon(focus),target=Number($('journeyGoal').value)||5;
  const j=journeyStats(rows,weekStart,today(),target),ready=loaded||isDemo;
  show('journeyDate',rangeLabel(weekStart,shift(weekStart,6)));show('journeyCount',ready?String(j.recorded):'—');show('journeyTarget','/ '+j.target);
- show('journeyPercent',ready?Math.round(j.progress*100)+'%':'—');$('ringProgress').setAttribute('stroke-dashoffset',String(320.442*(1-j.progress)));
+ show('journeyPercent',ready?Math.round(j.progress*100)+'%':'—');const ringOffset=320.442*(1-j.progress);$('ringProgress').setAttribute('stroke-dashoffset',String(ringOffset));if(ready)motion.ring($('journeyRing'),weekStart+'|'+j.target+'|'+j.recorded,ringOffset,320.442);
  $('journeyRing').setAttribute('aria-label',ready?j.recorded+tr(' дней с данными из цели ')+j.target:tr('Данные пока не загружены'));
  show('journeyMessage',!ready?tr('Данные пока недоступны.'):j.recorded>=j.target?tr('Цель отметок достигнута. Отлично!'):j.recorded>0?tr('Каждая отметка — часть твоей истории.'):tr('Начни с любой доступной записи. Пропуски в порядке вещей.'));
  $('journey').classList.toggle('goal-complete',ready&&j.recorded>=j.target);
@@ -119,6 +119,7 @@ function renderJourney(rs){
   if(ready&&d.workouts.length){const {group,label}=sportMarkers(d.workouts,'route');b.append(group);b.setAttribute('aria-label',b.getAttribute('aria-label')+' · '+label);b.title=label;}
   b.onclick=()=>openDayPage(d.date);return b
  }));
+ if(ready)motion.section($('routeDays'),weekStart+'|'+j.days.map(d=>d.state+':'+d.workouts.map(w=>w.type).join(',')).join('|'));
  const coverage=j.coverage.filter(c=>c.id!=='food'||profile==='yk'||c.days>0);
  $('coverage').replaceChildren(...coverage.map(c=>{const e=node('div','coverage-item'),p=node('progress');p.max=7;p.value=ready?c.days:0;p.setAttribute('aria-label',tr(c.label)+': '+c.days+tr(' дней'));e.append(node('span','',tr(c.label)),p,node('strong','',ready?String(c.days):'—'));return e}));
  renderWorkoutCard(rs);
@@ -226,7 +227,7 @@ function sparkline(values){
  const x=i=>pad+(W-2*pad)*i/Math.max(1,values.length-1),y=v=>pad+(H-2*pad)*(hi-v)/(hi-lo),g=svg('svg',{viewBox:'0 0 '+W+' '+H,'aria-hidden':'true',focusable:'false'});
  let d='',last=null;
  values.forEach((v,i)=>{if(valid(v)){const point=x(i).toFixed(1)+','+y(v).toFixed(1);d+=(i>0&&valid(values[i-1])?'L':'M')+point+' ';last={i,v};}});
- g.append(svg('line',{x1:pad,x2:W-pad,y1:H-pad,y2:H-pad,stroke:'var(--line)','stroke-dasharray':'2 3'}),svg('path',{d,fill:'none',stroke:'currentColor','stroke-width':1.8,'stroke-linecap':'round','stroke-linejoin':'round'}));
+ g.append(svg('line',{x1:pad,x2:W-pad,y1:H-pad,y2:H-pad,stroke:'var(--line)','stroke-dasharray':'2 3'}),svg('path',{d,fill:'none',stroke:'currentColor','stroke-width':1.8,'stroke-linecap':'round','stroke-linejoin':'round','data-draw':'','pathLength':1}));
  if(last)g.append(svg('circle',{cx:x(last.i),cy:y(last.v),r:2.1,fill:'currentColor'}));
  // Isolated measurements remain visible instead of fabricating a connecting line.
  values.forEach((v,i)=>{if(valid(v)&&!valid(values[i-1])&&!valid(values[i+1]))g.append(svg('circle',{cx:x(i),cy:y(v),r:1.5,fill:'currentColor'}))});
@@ -360,7 +361,7 @@ function renderEnergy(rs){
  function select(p){show('energyReadout',fmt(p.date,{day:'numeric',month:'short',year:'numeric'})+' · '+keys.map(k=>tr(labels[k])+': '+(valid(p[k].value)?(k==='balance'?signed(p[k].value):n(p[k].value,1))+' '+unit+' · '+p[k].count+tr(' дн.'):'—')).join(' / '));$('energyReadout').hidden=false}
  points.forEach((p,i)=>{
   const center=L+step*(i+.5);
-  keys.forEach((k,j)=>{const v=p[k];if(valid(v.value)){const fill=k==='food'?color.calc:k==='burn'?color.actual:k==='protein'?'var(--profile-accent,var(--blue))':v.value>=0?'var(--blue)':'var(--muted)',rect=svg('rect',{x:center-bar*keys.length/2+j*bar,y:Math.min(y(0),y(v.value)),width:Math.max(1,bar-1),height:Math.max(1,Math.abs(y(0)-y(v.value))),fill,rx:1,opacity:v.estimated?.65:1});rect.append(svg('title',{},fmt(p.date)+': '+tr(labels[k])+' '+n(v.value,1)+' '+unit+' · '+v.count+tr(' дн.')));g.append(rect)}});
+  keys.forEach((k,j)=>{const v=p[k];if(valid(v.value)){const fill=k==='food'?color.calc:k==='burn'?color.actual:k==='protein'?'var(--profile-accent,var(--blue))':v.value>=0?'var(--blue)':'var(--muted)',rect=svg('rect',{x:center-bar*keys.length/2+j*bar,y:Math.min(y(0),y(v.value)),width:Math.max(1,bar-1),height:Math.max(1,Math.abs(y(0)-y(v.value))),fill,rx:1,opacity:v.estimated?.65:1,'data-motion-bar':v.value>=0?'up':'down'});rect.append(svg('title',{},fmt(p.date)+': '+tr(labels[k])+' '+n(v.value,1)+' '+unit+' · '+v.count+tr(' дн.')));g.append(rect)}});
   const skip=Math.max(1,Math.ceil(points.length/(W<500?5:8)));if(i%skip===0)g.append(svg('text',{x:center,y:H-7,fill:color.ink,'font-size':10,'text-anchor':'middle'},fmt(p.date)));
  });
  g.addEventListener('pointerdown',e=>{const box=g.getBoundingClientRect(),i=Math.min(points.length-1,Math.max(0,Math.floor(((e.clientX-box.left)*W/box.width-L)/step)));select(points[i])});$('energyChart').replaceChildren(g);motion.chart($('energyChart'),energyKind+'|'+weekly+'|'+points[0]?.date+'|'+points.at(-1)?.date+'|'+points.length);
@@ -540,7 +541,7 @@ function render(){
   $('dailyView').hidden=!isDay;$('analysisView').hidden=isDay;$('metrics').hidden=isDay;$('weightPanel').hidden=isDay;
   if(isDay)renderDaily();else{renderMetrics(rs);renderSummary(rs);renderWeight(chartDates());renderEnergy(rs);renderTable(ds)}
   renderJourney(rs);renderComparison(ds,rs);renderRecovery(ds,rs);renderCalendar(ds);updateCompact();updateQuickNav();
-  motion.update(mode+'|'+periodTitle()+'|'+loaded+'|'+isDemo+'|'+String(lastLoad),[$('metrics'),$('dailyHighlights'),$('comparisonGrid'),$('recoveryGrid'),$('recentWorkouts'),$('calendarDays')]);
+  motion.update(mode+'|'+periodTitle()+'|'+loaded+'|'+isDemo+'|'+String(lastLoad),[$('metrics'),$('dailyHighlights'),$('comparisonGrid'),$('recoveryGrid'),$('dailyWorkoutList')]);
   show('footerSource',isDemo?tr('Вымышленные данные · Демо'):lastLoad?tr('Google Sheets · Обновлено ')+new Date(lastLoad).toLocaleString(locale(),{timeZone:'America/Vancouver'}):tr('Google Sheets · Только чтение'))
 }
 function switchMode(m){mode=m;chartDays=0;for(const el of document.querySelectorAll('[data-days]'))el.classList.toggle('active',el.dataset.days==='0');resetCharts();render()}

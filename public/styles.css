@@ -424,3 +424,14 @@ html[data-motion="off"] *,html[data-motion="off"] *::before,html[data-motion="of
    controls collapse. The zero-height sentinel is independent of hero motion. */
 .period-trigger{height:0;min-height:0;pointer-events:none;overflow-anchor:none}
 @media(max-width:760px){html,body{overflow-anchor:none}}
+
+/* Motion is stronger but remains finite: actual chart paths and bars are
+   animated by the motion controller only on meaningful viewport entry. */
+.ring-progress{transition:none!important}
+[data-motion-bar]{transform-box:fill-box;transform-origin:50% 100%}
+[data-motion-bar="down"]{transform-origin:50% 0%}
+@media(prefers-reduced-motion:no-preference){
+ html[data-motion="on"] .workout-dialog[open]{animation-duration:.34s}
+ html[data-motion="on"] .workout-dialog[open]::backdrop{animation-duration:.26s}
+ @keyframes health-dialog-in{from{opacity:.55;transform:translateY(22px)}to{opacity:1;transform:translateY(0)}}
+}

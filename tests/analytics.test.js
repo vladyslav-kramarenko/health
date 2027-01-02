@@ -52,3 +52,23 @@ test('Recovery comparisons use recorded values and coverage for every metric, in
  assert.deepEqual(now.withoutWorkout,{value:1,count:2});assert.equal(metricDelta(now.withoutWorkout.value,before.withoutWorkout.value),0);
  assert.equal(recoveryMetrics([]).saunaMinutes.value,null);assert.equal(metricDelta(5,null),null);assert.equal(metricDelta(75.51,76.49),0);
 });
+
+test('Daily comparison uses the exact previous calendar day, marks estimates and never imputes absent values',async()=>{
+ const {dailyComparison}=await import('../public/analytics.js');
+ const a={date:'2027-01-01',status:'closed',sleepMinutes:420,burn:2200,food:1950,balance:250,weight:89.2,steps:0,estimated:['burn']};
+ const b={date:'2026-12-31',status:'estimate',sleepMinutes:400,burn:2500,balance:-100,weight:89.7,steps:500,estimated:['burn']};
+ assert.equal(dailyComparison(a,b,'sleepMinutes').delta,20);
+ assert.equal(dailyComparison(a,b,'weight',2).delta,-0.5);
+ assert.equal(dailyComparison(a,b,'burn').estimated,true);
+ assert.equal(dailyComparison(a,b,'burn').delta,-300);
+ assert.equal(dailyComparison(a,b,'balance').estimated,true);
+ assert.equal(dailyComparison(a,b,'steps').delta,-500);
+ assert.equal(dailyComparison(a,b,'food').delta,null);
+ assert.equal(dailyComparison(a,{...b,date:'2026-12-30'},'weight',2).previous.value,null);
+ assert.equal(dailyComparison(a,{...b,status:'missing',sleepMinutes:0},'sleepMinutes').delta,null);
+ const open={...a,status:'open'};
+ assert.equal(dailyComparison(open,b,'burn').delta,null);
+ assert.equal(dailyComparison(open,b,'burn').incomplete,true);
+ assert.equal(dailyComparison(open,b,'sleepMinutes').delta,20);
+ assert.equal(dailyComparison({...a,status:'recorded'},b,'steps',0,a.date).delta,null);
+});

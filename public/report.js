@@ -1,7 +1,7 @@
 import {journeyStats,periodBounds,movePeriod,historySpan,lastDays,validCustomRange,moveCustomRange} from './journey.js';
 import {tr,locale,getLanguage,bindLanguage} from './i18n.js';
 import {workoutTypes,workoutsForRow,workoutMarkers,workoutEntries,workoutSummary,workoutTypeOptions} from './workouts.js';
-import {previousRange,recordedMetric,workoutCoverage,recoveryMetrics,metricDelta,weightTrend,sportMetrics,monthCalendar,moveMonth,energyBuckets} from './analytics.js';
+import {previousRange,recordedMetric,workoutCoverage,recoveryMetrics,metricDelta,dailyComparison,weightTrend,sportMetrics,monthCalendar,moveMonth,energyBuckets} from './analytics.js';
 import {createMotion} from './motion.js';
 import {compactState} from './compact.js';
 import {weightTrajectory,recordedEnergyBalance,comparisonDates} from './weight.js';
@@ -84,19 +84,38 @@ function metric(label,value,unit,desc,accent=false){
 }
 const dayLabels=[['weight','Вес','кг',2],['balance','Баланс энергии','ккал'],['food','Питание','ккал'],['burn','Расход энергии','ккал'],['protein','Белок','г',1],['steps','Шаги',''],['sleepMinutes','Сон','duration'],['active','Активная энергия','ккал'],['activityMinutes','Активность','duration'],['partialBurn','Неполный расход','ккал'],['fat','Жиры','г',1],['carbs','Углеводы','г',1],['sleepScore','Оценка сна',''],['hrv','HRV','мс'],['restingHR','Пульс покоя','уд/мин'],['stress','Стресс',''],['bodyBattery','Body Battery',''],['saunaMinutes','Сауна','duration'],['cyclingCount','Велопоездки',''],['cyclingKm','Велосипед · дистанция','км',1],['cyclingMinutes','Велосипед · время','duration']];
 function getDayValue(r,k,unit,decimals){return valid(r[k])?(r.estimated?.includes(k)?'≈ ':'')+(unit==='duration'?duration(r[k]):n(r[k],decimals)):'—'}
+function appendDailyComparison(element,r,prior,key,unit,digits=0){
+ const c=dailyComparison(r,prior,key,digits,today()),section=node('div','daily-compare');
+ const old=displayMetric(c.previous.value,unit,digits),prefix=c.previous.estimated||c.previous.incomplete?'≈ ':'';
+ section.append(node('span','daily-prev',fmt(prior.date)+': '+prefix+old));
+ if(valid(c.delta)){
+  const diff=(c.estimated?'≈ ':'')+(unit==='duration'?(c.delta>0?'+':c.delta<0?'−':'')+duration(Math.abs(c.delta)):signed(c.delta,digits)+(unit?' '+tr(unit):''));
+  const badge=node('span','daily-delta',diff);badge.setAttribute('aria-label',tr('Изменение: ')+diff);section.append(badge);
+ }else if(c.incomplete)section.append(node('small','daily-compare-note',tr('Неполный день')));
+ element.append(section);
+}
 function renderDaily(){
- const r=row(anchor),has=r.status!=='missing';
+ const r=row(anchor),prior=row(shift(anchor,-1)),has=r.status!=='missing';
+ $('dayComparisonDate').hidden=!has;
+ show('dayComparisonDate',tr('Сравнение с: ')+fmt(prior.date,{day:'numeric',month:'long',year:'numeric'})+(prior.status==='missing'?' · '+tr('Нет данных'):''));
  show('dayHeading',anchor===today()?tr('Сегодня'):fmt(anchor,{weekday:'long',day:'numeric',month:'long'}));
  show('daySubtitle',has?(isDemo?tr('Демонстрационные данные · '):tr('Данные Google Sheets · '))+fmt(anchor,{day:'numeric',month:'long',year:'numeric'}):tr('Записей на выбранную дату пока нет'));
  const status=$('dayStatus');status.className='quality-pill '+r.status;status.textContent=tr(statuses[r.status]||'Записано');
  const primary=profile==='yk'?['weight','food','burn','protein','sleepMinutes','steps']:['weight','steps','sleepMinutes','activityMinutes','active','burn'];
  const chosen=primary.map(k=>dayLabels.find(l=>l[0]===k)).filter(Boolean);
- $('dailyHighlights').replaceChildren(...(has?chosen.map(([k,label,unit,decimals])=>metric(label,getDayValue(r,k,unit,decimals),unit==='duration'?'':unit,valid(r[k])?r.source?.[k]||tr('Записано'):tr('Нет данных'),k==='weight')):[]));
+ $('dailyHighlights').replaceChildren(...(has?chosen.map(([k,label,unit,decimals])=>{
+  const card=metric(label,getDayValue(r,k,unit,decimals),unit==='duration'?'':unit,valid(r[k])?r.source?.[k]||tr('Записано'):tr('Нет данных'),k==='weight');
+  appendDailyComparison(card,r,prior,k,unit,decimals);return card
+ }):[]));
  if(!has){
    const empty=node('div','day-empty');empty.append(node('strong','',loaded?tr('На эту дату нет записей'):document.body.classList.contains('syncing')?tr('Загрузка дневника…'):tr('Записи пока недоступны')),node('p','sub',loaded?tr('Перейди на другую дату стрелками или через календарь.'):document.body.classList.contains('syncing')?tr('Получаем актуальные записи.'):tr('Повтори попытку подключения.')));$('dailyFields').replaceChildren(empty);
  }else{
    const other=dayLabels.filter(([k])=>!primary.includes(k)&&valid(r[k])&&!(k.startsWith('cycling')&&workoutsForRow(r).length));
-   const details=other.map(([k,label,unit,decimals])=>{const e=node('div','daily-field');e.append(node('span','',tr(label)),node('strong','',getDayValue(r,k,unit,decimals)+(unit&&unit!=='duration'?' '+tr(unit):'')));return e});
+   const details=other.map(([k,label,unit,decimals])=>{
+    const e=node('div','daily-field'),current=node('div','daily-field-current');
+    current.append(node('span','',tr(label)),node('strong','',getDayValue(r,k,unit,decimals)+(unit&&unit!=='duration'?' '+tr(unit):'')));
+    e.append(current);appendDailyComparison(e,r,prior,k,unit,decimals);return e
+   });
    $('dailyFields').replaceChildren(...details)
  }
  const notes=[...(r.notes||[]),...(r.quality||[]).map(v=>tr(v))];$('dailyNotes').hidden=!notes.length;$('dailyNotes').textContent=notes.join(' · ');

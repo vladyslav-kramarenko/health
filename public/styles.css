@@ -436,3 +436,23 @@ body[data-profile] .dashboard-footer{
  .footer-links a{padding:9px 10px;font-size:12px;min-height:44px}
  .footer-bottom{align-items:center;gap:8px}
 }
+
+/* Previous calendar day's values are visible in every daily metric, with
+   neutral profile accents rather than red/green judgments. */
+.daily-comparison-date{font-size:12px;color:var(--muted);margin:-3px 0 13px;line-height:1.4}
+.daily-highlights .metric{display:flex;flex-direction:column;align-items:flex-start}
+.daily-highlights .metric .metric-note{flex:1}
+.daily-compare{width:100%;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:5px 7px;padding-top:7px;margin-top:8px;border-top:1px solid var(--line)}
+.daily-prev{color:var(--muted);font-size:11px;line-height:1.35;font-weight:500;overflow-wrap:anywhere}
+.daily-delta{display:inline-block;padding:2px 6px;border-radius:6px;background:var(--profile-soft,var(--blue-soft));color:var(--profile-accent,var(--blue));border:1px solid var(--profile-line,var(--line));font-size:11px;font-weight:700;line-height:1.4;overflow-wrap:anywhere}
+.daily-highlights .metric.accent .daily-delta{background:var(--paper)}
+.daily-compare-note{color:var(--muted);font-size:10px;line-height:1.35}
+.daily-field{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:0;min-width:0}
+.daily-field-current{display:flex;justify-content:space-between;align-items:baseline;gap:8px;min-width:0}
+.daily-field .daily-compare{border:0;padding-top:0;margin-top:4px}
+@media(max-width:760px){
+ .daily-field-current{flex-direction:column;align-items:flex-start;gap:3px}
+ .daily-highlights .daily-compare{gap:4px;align-items:flex-start;flex-direction:column}
+ .daily-highlights .daily-prev{font-size:11px}
+ .daily-comparison-date{font-size:11px}
+}

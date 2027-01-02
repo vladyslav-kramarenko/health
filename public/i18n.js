@@ -382,6 +382,7 @@ Sleep Nights · день пробуждения|Sleep Nights · wake date|Sleep 
 Записей:|Records:|Записів:
 ранее|previously|раніше
 Сравнение с:|Compared with:|Порівняння з:
+Неполный день|Incomplete day|Неповний день
 Для всей истории предыдущий период недоступен.|No previous period for all-history view.|Для всієї історії попередній період недоступний.
 Разделы отчёта|Report sections|Розділи звіту
 Наверх|Back to top|Нагору

@@ -35,6 +35,23 @@ export function metricDelta(current,previous,digits=0){
  // Compare the displayed precision so identical shown values never claim a change.
  return (Math.round(current*scale)-Math.round(previous*scale))/scale||0;
 }
+// Daily comparisons are literal calendar-day comparisons, not comparisons to
+// the nearest available observation. Mark estimates without treating them as
+// exact; incomplete day totals have no comparable full-day difference.
+const dayTotals=new Set(['food','burn','balance','protein','steps','active','activityMinutes','partialBurn','fat','carbs','saunaMinutes','cyclingCount','cyclingKm','cyclingMinutes']);
+function dayValue(r,key,today){
+ const value=r&&r.status!=='missing'&&finite(r[key])?r[key]:null;
+ const estimated=value!==null&&(r.estimated?.includes(key)||key==='balance'&&(['estimate','historical'].includes(r.status)||r.estimated?.some(k=>['food','burn','recordedBalance'].includes(k))));
+ const incomplete=value!==null&&dayTotals.has(key)&&(key==='partialBurn'||r.status==='open'||(r.date===today&&r.status!=='closed'));
+ return {value,estimated:!!estimated,incomplete};
+}
+export function dailyComparison(current,previous,key,digits=0,today=null){
+ const a=dayValue(current,key,today);
+ // Refuse an older measurement passed in place of the immediate previous day.
+ const b=dayValue(current?.date&&previous?.date===dayShift(current.date,-1)?previous:null,key,today);
+ const incomplete=a.value!==null&&b.value!==null&&(a.incomplete||b.incomplete);
+ return {current:a,previous:b,delta:incomplete?null:metricDelta(a.value,b.value,digits),estimated:a.estimated||b.estimated,incomplete};
+}
 // Trailing 7 calendar days, not 7 measurements. No values on days without an
 // actual measurement, at least 2 distinct observed dates per window.
 export function weightTrend(rows,days=7){

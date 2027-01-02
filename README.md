@@ -21,7 +21,7 @@ The workout journal shows distribution by actual workout count, sport-specific d
 
 ## Visual experience
 
-Profile-specific surface gradients, compact section shortcuts, and factual sparklines create visual hierarchy without new personal data or scoring. Only the weekly-goal ring fills smoothly on viewport entry or a changed goal; the effect respects the operating system’s reduced-motion preference. Other elements and charts render immediately. Footer navigation uses profile-specific accents and links to visible sections, profile switching, and the top of the dashboard. Workout details use a mobile bottom sheet and a centred desktop dialog.
+Profile-specific surface gradients, compact section shortcuts, and factual sparklines create visual hierarchy without new personal data or scoring. Daily cards compare every displayed metric with the immediately preceding calendar day; missing values are not zero, estimates retain their approximate status, and incomplete daily totals have no full-day delta. Only the weekly-goal ring fills smoothly on viewport entry or a changed goal; the effect respects the operating system’s reduced-motion preference. Other elements and charts render immediately. Footer navigation uses profile-specific accents and links to visible sections, profile switching, and the top of the dashboard. Workout details use a mobile bottom sheet and a centred desktop dialog.
 
 ## Deployment
 

@@ -21,7 +21,7 @@ The workout journal shows distribution by actual workout count, sport-specific d
 
 ## Visual experience
 
-Profile-specific surface gradients, compact section shortcuts, and factual sparklines create visual hierarchy without new personal data or scoring. Short, staggered card entrances, one-second trend and progress-ring drawing on actual viewport entry, and bar growth from the zero baseline are optional, never block controls, and respect the operating system’s reduced-motion preference. Enabling effects provides immediate visual feedback; no animation loops or synthetic intermediate numeric values. The visual effects preference is stored locally alongside theme and language; charts retain the same source values. Workout details use a mobile bottom sheet and a centred desktop dialog.
+Profile-specific surface gradients, compact section shortcuts, and factual sparklines create visual hierarchy without new personal data or scoring. Only the weekly-goal ring fills smoothly on viewport entry or a changed goal; the effect respects the operating system’s reduced-motion preference. Other elements and charts render immediately. Footer navigation uses profile-specific accents and links to visible sections, profile switching, and the top of the dashboard. Workout details use a mobile bottom sheet and a centred desktop dialog.
 
 ## Deployment
 
